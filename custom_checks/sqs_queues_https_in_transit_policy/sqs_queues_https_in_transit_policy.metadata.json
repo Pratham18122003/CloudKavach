@@ -1,0 +1,39 @@
+{
+  "Provider": "aws",
+  "CheckID": "sqs_queues_https_in_transit_policy",
+  "CheckTitle": "SQS queue policy enforces HTTPS encryption in transit (aws:SecureTransport)",
+  "CheckType": [
+    "Software and Configuration Checks/AWS Security Best Practices",
+    "Effects/Data Exposure"
+  ],
+  "ServiceName": "sqs",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "AwsSqsQueue",
+  "ResourceGroup": "messaging",
+  "Description": "Evaluates whether Amazon SQS queue resource policies include an explicit Deny statement when aws:SecureTransport is false, ensuring all queue API calls occur over TLS/HTTPS.",
+  "Risk": "Without an aws:SecureTransport Deny statement in the SQS queue policy, clients could transmit sensitive queue messages over unencrypted HTTP endpoints, exposing payloads in transit.",
+  "RelatedUrl": "",
+  "AdditionalURLs": [
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-security-best-practices.html"
+  ],
+  "Remediation": {
+    "Code": {
+      "CLI": "aws sqs set-queue-attributes --queue-url <QUEUE_URL> --attributes Policy='{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"DenyInsecureTransport\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"sqs:*\",\"Resource\":\"<QUEUE_ARN>\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}'",
+      "NativeIaC": "```yaml\nType: AWS::SQS::QueuePolicy\nProperties:\n  Queues:\n    - !Ref MyQueue\n  PolicyDocument:\n    Version: '2012-10-17'\n    Statement:\n      - Sid: DenyInsecureTransport\n        Effect: Deny\n        Principal: '*'\n        Action: 'sqs:*'\n        Resource: !GetAtt MyQueue.Arn\n        Condition:\n          Bool:\n            aws:SecureTransport: 'false'\n```",
+      "Other": "1. Open Amazon SQS > Queues.\n2. Select the queue and edit its Access Policy.\n3. Add a Deny statement for Principal '*' and Action 'sqs:*' where Bool aws:SecureTransport equals 'false'.",
+      "Terraform": "```hcl\nresource \"aws_sqs_queue_policy\" \"enforce_tls\" {\n  queue_url = aws_sqs_queue.example.id\n  policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Sid       = \"DenyInsecureTransport\"\n      Effect    = \"Deny\"\n      Principal = \"*\"\n      Action    = \"sqs:*\"\n      Resource  = aws_sqs_queue.example.arn\n      Condition = { Bool = { \"aws:SecureTransport\" = \"false\" } }\n    }]\n  })\n}\n```"
+    },
+    "Recommendation": {
+      "Text": "Add a Deny statement to every SQS queue resource policy that blocks any request where aws:SecureTransport is false.",
+      "Url": ""
+    }
+  },
+  "Categories": [
+    "encryption"
+  ],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Custom CloudKavach check"
+}

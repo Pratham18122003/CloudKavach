@@ -1,0 +1,145 @@
+"""Findings search, filter, and detail routes (/api/findings, /api/findings/{id})."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.db.session import get_db
+from app.models.finding import Finding
+from app.models.scan import Scan
+from app.models.user import User
+from app.schemas.finding import (
+    FindingDetailResponse,
+    FindingListResponse,
+    FindingStatusUpdateRequest,
+    FindingSummaryResponse,
+)
+
+router = APIRouter(prefix="/findings", tags=["findings"])
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+@router.get("", response_model=FindingListResponse)
+def list_findings(
+    q: str | None = Query(default=None, max_length=200),
+    scan_id: uuid.UUID | None = Query(default=None),
+    aws_account_id: uuid.UUID | None = Query(default=None),
+    severity: str | None = Query(default=None, max_length=32),
+    status_code: str | None = Query(default=None, max_length=20),
+    workflow_status: str | None = Query(default=None, max_length=20),
+    service: str | None = Query(default=None, max_length=64),
+    region: str | None = Query(default=None, max_length=64),
+    limit: int = Query(default=25, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FindingListResponse:
+    """Search and filter findings owned by the authenticated user."""
+    base_stmt = select(Finding).join(Scan, Finding.scan_id == Scan.id).where(
+        Scan.user_id == current_user.id
+    )
+
+    if scan_id is not None:
+        base_stmt = base_stmt.where(Finding.scan_id == scan_id)
+    if aws_account_id is not None:
+        base_stmt = base_stmt.where(Finding.aws_account_id == aws_account_id)
+    if severity is not None and severity.strip():
+        base_stmt = base_stmt.where(func.lower(Finding.severity) == severity.strip().lower())
+    if status_code is not None and status_code.strip():
+        normalized_status = status_code.strip().upper()
+        if normalized_status == "MUTED":
+            base_stmt = base_stmt.where(
+                or_(Finding.is_muted.is_(True), Finding.status_code == "MUTED")
+            )
+        else:
+            base_stmt = base_stmt.where(
+                Finding.status_code == normalized_status,
+                Finding.is_muted.is_(False),
+            )
+    if workflow_status is not None and workflow_status.strip():
+        base_stmt = base_stmt.where(Finding.workflow_status == workflow_status.strip().lower())
+    if service is not None and service.strip():
+        base_stmt = base_stmt.where(func.lower(Finding.service) == service.strip().lower())
+    if region is not None and region.strip():
+        base_stmt = base_stmt.where(Finding.region == region.strip())
+
+    if q is not None and q.strip():
+        pattern = f"%{_escape_like(q.strip().lower())}%"
+        base_stmt = base_stmt.where(
+            or_(
+                func.lower(Finding.title).like(pattern, escape="\\"),
+                func.lower(Finding.check_id).like(pattern, escape="\\"),
+                func.lower(Finding.resource_id).like(pattern, escape="\\"),
+                func.lower(func.coalesce(Finding.status_detail, "")).like(pattern, escape="\\"),
+            )
+        )
+
+    total = int(
+        db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
+    )
+
+    rows = db.scalars(
+        base_stmt.order_by(Finding.created_at.desc(), Finding.check_id.asc())
+        .offset(offset)
+        .limit(limit)
+    ).all()
+
+    return FindingListResponse(
+        items=[FindingSummaryResponse.model_validate(row) for row in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/{finding_id}", response_model=FindingDetailResponse)
+def get_finding(
+    finding_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FindingDetailResponse:
+    """Fetch full details and remediation guidance for an owned finding."""
+    finding = db.scalar(
+        select(Finding)
+        .join(Scan, Finding.scan_id == Scan.id)
+        .where(Finding.id == finding_id, Scan.user_id == current_user.id)
+    )
+    if finding is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Finding not found.",
+        )
+    return FindingDetailResponse.model_validate(finding)
+
+
+@router.patch("/{finding_id}", response_model=FindingDetailResponse)
+def update_finding_status(
+    finding_id: uuid.UUID,
+    payload: FindingStatusUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FindingDetailResponse:
+    """Update workflow status (open, in_progress, resolved, accepted_risk) for an owned finding."""
+    finding = db.scalar(
+        select(Finding)
+        .join(Scan, Finding.scan_id == Scan.id)
+        .where(Finding.id == finding_id, Scan.user_id == current_user.id)
+    )
+    if finding is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Finding not found.",
+        )
+
+    finding.workflow_status = payload.workflow_status
+    db.commit()
+    db.refresh(finding)
+    return FindingDetailResponse.model_validate(finding)

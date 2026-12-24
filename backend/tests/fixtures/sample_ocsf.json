@@ -1,0 +1,382 @@
+[
+    {
+        "message": "S3 Bucket sample-public-logs-bucket has Block Public Access disabled.",
+        "severity_id": 5,
+        "severity": "Critical",
+        "status_id": 1,
+        "status": "New",
+        "status_code": "FAIL",
+        "status_detail": "S3 Bucket sample-public-logs-bucket has Block Public Access disabled.",
+        "risk_details": "Public S3 buckets can expose sensitive data to unauthorized internet users.",
+        "time": 1766480400,
+        "time_dt": "2026-12-23T09:00:00Z",
+        "activity_id": 1,
+        "activity_name": "Create",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create",
+        "finding_info": {
+            "analytic": {
+                "name": "Check if S3 buckets have block public access enabled",
+                "uid": "s3_bucket_level_public_access_block",
+                "type_id": 1
+            },
+            "created_time": 1766480400,
+            "created_time_dt": "2026-12-23T09:00:00Z",
+            "desc": "Ensure S3 buckets have Block Public Access configured to prevent accidental public exposure.",
+            "name": "sample-public-logs-bucket",
+            "title": "Check if S3 buckets have block public access enabled",
+            "types": [
+                "Software and Configuration Checks/AWS Security Best Practices"
+            ],
+            "uid": "prowler-aws-s3_bucket_level_public_access_block-111122223333-us-east-1-sample-public-logs-bucket"
+        },
+        "remediation": {
+            "desc": "Enable S3 Block Public Access on the bucket unless public access is explicitly required.",
+            "references": [
+                "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+            ]
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "group": {
+                    "name": "s3"
+                },
+                "labels": [
+                    "Environment:sample",
+                    "Owner:cloudguard-test"
+                ],
+                "name": "sample-public-logs-bucket",
+                "region": "us-east-1",
+                "type": "AwsS3Bucket",
+                "uid": "arn:aws:s3:::sample-public-logs-bucket"
+            }
+        ],
+        "cloud": {
+            "account": {
+                "name": "sample-sandbox-account",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "111122223333"
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "metadata": {
+            "event_code": "s3_bucket_level_public_access_block",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.55.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ]
+        },
+        "unmapped": {
+            "categories": [
+                "internet-exposed"
+            ],
+            "compliance": {
+                "CIS-3.0": [
+                    "2.1.4"
+                ]
+            },
+            "provider": "aws",
+            "provider_uid": "111122223333",
+            "scan_id": "01941234-5678-7000-8000-000000000001"
+        }
+    },
+    {
+        "message": "IAM root user has MFA enabled.",
+        "severity_id": 5,
+        "severity": "Critical",
+        "status_id": 1,
+        "status": "New",
+        "status_code": "PASS",
+        "status_detail": "IAM root user has MFA enabled.",
+        "time": 1766480401,
+        "time_dt": "2026-12-23T09:00:01Z",
+        "activity_id": 1,
+        "activity_name": "Create",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create",
+        "finding_info": {
+            "analytic": {
+                "name": "Ensure MFA is enabled for the root account",
+                "uid": "iam_root_mfa_enabled",
+                "type_id": 1
+            },
+            "created_time": 1766480401,
+            "created_time_dt": "2026-12-23T09:00:01Z",
+            "desc": "The root account has unrestricted privileges and must be protected with hardware or virtual MFA.",
+            "name": "root",
+            "title": "Ensure MFA is enabled for the root account",
+            "uid": "prowler-aws-iam_root_mfa_enabled-111122223333-us-east-1-root"
+        },
+        "remediation": {
+            "desc": "Enable MFA on the AWS root user.",
+            "references": [
+                "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html"
+            ]
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "group": {
+                    "name": "iam"
+                },
+                "name": "root",
+                "region": "us-east-1",
+                "type": "AwsIamUser",
+                "uid": "arn:aws:iam::111122223333:root"
+            }
+        ],
+        "cloud": {
+            "account": {
+                "name": "sample-sandbox-account",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "111122223333"
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "metadata": {
+            "event_code": "iam_root_mfa_enabled",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.55.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ]
+        },
+        "unmapped": {
+            "provider": "aws",
+            "provider_uid": "111122223333",
+            "scan_id": "01941234-5678-7000-8000-000000000001"
+        }
+    },
+    {
+        "message": "Security group sg-00000000000000001 allows ingress on port 22 from 0.0.0.0/0.",
+        "severity_id": 4,
+        "severity": "High",
+        "status_id": 3,
+        "status": "Suppressed",
+        "status_code": "FAIL",
+        "status_detail": "Security group sg-00000000000000001 allows ingress on port 22 from 0.0.0.0/0 (muted by mutelist).",
+        "time": 1766480402,
+        "time_dt": "2026-12-23T09:00:02Z",
+        "activity_id": 1,
+        "activity_name": "Create",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create",
+        "finding_info": {
+            "analytic": {
+                "name": "Ensure no security groups allow ingress from 0.0.0.0/0 to port 22",
+                "uid": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
+                "type_id": 1
+            },
+            "created_time": 1766480402,
+            "created_time_dt": "2026-12-23T09:00:02Z",
+            "desc": "Restrict SSH access to known trusted IP ranges.",
+            "name": "bastion-sg",
+            "title": "Ensure no security groups allow ingress from 0.0.0.0/0 to port 22",
+            "uid": "prowler-aws-ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22-111122223333-us-west-2-sg-00000000000000001"
+        },
+        "remediation": {
+            "desc": "Remove 0.0.0.0/0 inbound rule on TCP port 22.",
+            "references": []
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "group": {
+                    "name": "ec2"
+                },
+                "name": "bastion-sg",
+                "region": "us-west-2",
+                "type": "AwsEc2SecurityGroup",
+                "uid": "arn:aws:ec2:us-west-2:111122223333:security-group/sg-00000000000000001"
+            }
+        ],
+        "cloud": {
+            "account": {
+                "name": "sample-sandbox-account",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "111122223333"
+            },
+            "provider": "aws",
+            "region": "us-west-2"
+        },
+        "metadata": {
+            "event_code": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.55.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ]
+        },
+        "unmapped": {
+            "provider": "aws",
+            "provider_uid": "111122223333",
+            "scan_id": "01941234-5678-7000-8000-000000000001"
+        }
+    },
+    {
+        "message": "Manual verification required for AWS account contact details.",
+        "severity_id": 2,
+        "severity": "Low",
+        "status_id": 1,
+        "status": "New",
+        "status_code": "MANUAL",
+        "status_detail": "Manual verification required for AWS account contact details.",
+        "time": 1766480403,
+        "time_dt": "2026-12-23T09:00:03Z",
+        "activity_id": 1,
+        "activity_name": "Create",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create",
+        "finding_info": {
+            "analytic": {
+                "name": "Maintain current contact details",
+                "uid": "account_maintain_current_contact_details",
+                "type_id": 1
+            },
+            "created_time": 1766480403,
+            "created_time_dt": "2026-12-23T09:00:03Z",
+            "desc": "Verify primary account contact information.",
+            "name": "111122223333",
+            "title": "Maintain current contact details",
+            "uid": "prowler-aws-account_maintain_current_contact_details-111122223333-us-east-1-111122223333"
+        },
+        "remediation": {
+            "desc": "Review AWS account contact settings in the billing console.",
+            "references": []
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "group": {
+                    "name": "account"
+                },
+                "name": "111122223333",
+                "region": "us-east-1",
+                "type": "AwsAccount",
+                "uid": "arn:aws:iam::111122223333:root"
+            }
+        ],
+        "cloud": {
+            "account": {
+                "name": "sample-sandbox-account",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "111122223333"
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "metadata": {
+            "event_code": "account_maintain_current_contact_details",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.55.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ]
+        },
+        "unmapped": {
+            "provider": "aws",
+            "provider_uid": "111122223333",
+            "scan_id": "01941234-5678-7000-8000-000000000001"
+        }
+    },
+    {
+        "message": "CloudTrail trail sample-org-trail logs management events.",
+        "severity_id": 1,
+        "severity": "Informational",
+        "status_id": 1,
+        "status": "New",
+        "status_code": "PASS",
+        "status_detail": "CloudTrail trail sample-org-trail logs management events.",
+        "time": 1766480404,
+        "time_dt": "2026-12-23T09:00:04Z",
+        "activity_id": 1,
+        "activity_name": "Create",
+        "type_uid": 200401,
+        "type_name": "Detection Finding: Create",
+        "finding_info": {
+            "analytic": {
+                "name": "CloudTrail inventory check",
+                "uid": "cloudtrail_multi_region_enabled",
+                "type_id": 1
+            },
+            "created_time": 1766480404,
+            "created_time_dt": "2026-12-23T09:00:04Z",
+            "desc": "Informational record for CloudTrail inventory.",
+            "name": "sample-org-trail",
+            "title": "CloudTrail inventory check",
+            "uid": "prowler-aws-cloudtrail_multi_region_enabled-111122223333-us-east-1-sample-org-trail"
+        },
+        "remediation": {
+            "desc": "Ensure multi-region CloudTrail is enabled.",
+            "references": []
+        },
+        "resources": [
+            {
+                "cloud_partition": "aws",
+                "group": {
+                    "name": "cloudtrail"
+                },
+                "name": "sample-org-trail",
+                "region": "us-east-1",
+                "type": "AwsCloudTrailTrail",
+                "uid": "arn:aws:cloudtrail:us-east-1:111122223333:trail/sample-org-trail"
+            }
+        ],
+        "cloud": {
+            "account": {
+                "name": "sample-sandbox-account",
+                "type": "AWS Account",
+                "type_id": 10,
+                "uid": "111122223333"
+            },
+            "provider": "aws",
+            "region": "us-east-1"
+        },
+        "metadata": {
+            "event_code": "cloudtrail_multi_region_enabled",
+            "product": {
+                "name": "Prowler",
+                "uid": "prowler",
+                "vendor_name": "Prowler",
+                "version": "5.55.0"
+            },
+            "profiles": [
+                "cloud",
+                "datetime"
+            ]
+        },
+        "unmapped": {
+            "provider": "aws",
+            "provider_uid": "111122223333",
+            "scan_id": "01941234-5678-7000-8000-000000000001"
+        }
+    }
+]

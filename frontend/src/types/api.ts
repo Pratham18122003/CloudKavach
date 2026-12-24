@@ -1,0 +1,165 @@
+export interface UserProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  user: UserProfile;
+}
+
+export interface AWSAccount {
+  id: string;
+  label: string;
+  auth_type: "profile" | "role_arn";
+  profile_name: string | null;
+  role_arn: string | null;
+  external_id: string | null;
+  aws_account_id: string | null;
+  default_region: string;
+  last_validated_at: string | null;
+  created_at: string;
+}
+
+export interface AWSValidationResult {
+  valid: boolean;
+  aws_account_id: string | null;
+  identity_arn: string | null;
+  detail: string;
+  validated_at: string | null;
+}
+
+export type ScanRecord = {
+  id: string;
+  aws_account_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  scan_scope: {
+    regions?: string[];
+    services?: string[];
+    checks?: string[];
+    include_custom_checks?: boolean;
+  };
+  prowler_exit_code: number | null;
+  score: number | null;
+  passed_weight: number;
+  failed_weight: number;
+  total_findings: number;
+  failed_findings: number;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+};
+
+export type FindingSummary = {
+  id: string;
+  scan_id: string;
+  aws_account_id: string;
+  fingerprint: string;
+  check_id: string;
+  title: string;
+  severity: string;
+  status_code: string;
+  is_muted: boolean;
+  is_evaluable: boolean;
+  workflow_status: string;
+  service: string;
+  region: string;
+  resource_id: string;
+  resource_name: string | null;
+  created_at: string;
+};
+
+export type FindingDetail = FindingSummary & {
+  finding_uid: string;
+  description: string | null;
+  status_detail: string | null;
+  risk_details: string | null;
+  remediation_desc: string | null;
+  remediation_references: string[];
+  resource_type: string | null;
+  compliance: Record<string, string[]>;
+  first_seen_at: string;
+  last_seen_at: string;
+};
+
+export interface FindingListResponse {
+  items: FindingSummary[];
+  total: int_or_number;
+  limit: number;
+  offset: number;
+}
+
+type int_or_number = number;
+
+export interface ChartBucket {
+  name: string;
+  count: number;
+}
+
+export interface DashboardSummary {
+  total_accounts: number;
+  total_scans: number;
+  latest_scan: ScanRecord | null;
+  security_score: number | null;
+  total_findings: number;
+  failed_findings: number;
+  severity_breakdown: ChartBucket[];
+  status_breakdown: ChartBucket[];
+  service_breakdown: ChartBucket[];
+  recent_scans: ScanRecord[];
+  available_services: string[];
+  available_regions: string[];
+}
+
+export type WorkflowStatus = "open" | "in_progress" | "resolved" | "accepted_risk";
+
+export type ComparisonFindingItem = {
+  id: string;
+  fingerprint: string;
+  check_id: string;
+  title: string;
+  severity: string;
+  status_code: string;
+  workflow_status: string;
+  service: string;
+  region: string;
+  resource_id: string;
+};
+
+export interface ScanComparisonResponse {
+  target_scan: ScanRecord;
+  baseline_scan: ScanRecord | null;
+  is_partial_or_failed: boolean;
+  warning: string | null;
+  score_delta: number | null;
+  counts: {
+    new: number;
+    fixed: number;
+    still_open: number;
+  };
+  new: ComparisonFindingItem[];
+  fixed: ComparisonFindingItem[];
+  still_open: ComparisonFindingItem[];
+}
+
+export interface CustomCheckInfo {
+  check_id: string;
+  title: string;
+  service: string;
+  severity: string;
+  description: string;
+  risk: string;
+  remediation: string;
+}
+
+export interface ReportRecord {
+  id: string;
+  scan_id: string;
+  format: "csv" | "pdf";
+  created_at: string;
+}

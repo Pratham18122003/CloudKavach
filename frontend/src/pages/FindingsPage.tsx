@@ -1,0 +1,573 @@
+import { useEffect, useState } from "react";
+import { Check, Copy, ExternalLink, RotateCcw } from "lucide-react";
+import { motion } from "framer-motion";
+import { useSearchParams } from "react-router-dom";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Drawer } from "@astryxdesign/core/Drawer";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { Pagination } from "@astryxdesign/core/Pagination";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table, pixel, proportional } from "@astryxdesign/core/Table";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { api, ApiError } from "../api/client";
+import { CheckStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
+import type { FindingDetail, FindingSummary, WorkflowStatus } from "../types/api";
+
+const PAGE_SIZE = 20;
+const SEVERITY_TABS = ["ALL", "Critical", "High", "Medium", "Low", "Informational"];
+const WORKFLOW_OPTIONS: { value: WorkflowStatus; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "in_progress", label: "In progress" },
+  { value: "resolved", label: "Resolved" },
+  { value: "accepted_risk", label: "Accepted risk" },
+];
+
+export function FindingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [q, setQ] = useState(searchParams.get("q") ?? "");
+  const [severity, setSeverity] = useState(searchParams.get("severity") ?? "");
+  const [statusCode, setStatusCode] = useState(searchParams.get("status_code") ?? "");
+  const [workflowStatus, setWorkflowStatus] = useState(searchParams.get("workflow_status") ?? "");
+  const [service, setService] = useState(searchParams.get("service") ?? "");
+  const [region, setRegion] = useState(searchParams.get("region") ?? "");
+  const scanId = searchParams.get("scan_id") ?? "";
+
+  const [offset, setOffset] = useState(0);
+  const [items, setItems] = useState<FindingSummary[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedDetail, setSelectedDetail] = useState<FindingDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [copiedField, setCopiedField] = useState<"arn" | "check" | null>(null);
+
+  useEffect(() => {
+    setQ(searchParams.get("q") ?? "");
+    setSeverity(searchParams.get("severity") ?? "");
+    setStatusCode(searchParams.get("status_code") ?? "");
+    setWorkflowStatus(searchParams.get("workflow_status") ?? "");
+    setService(searchParams.get("service") ?? "");
+    setRegion(searchParams.get("region") ?? "");
+    setOffset(0);
+  }, [searchParams]);
+
+  const loadFindings = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const resp = await api.listFindings({
+        q: q.trim() || undefined,
+        scan_id: scanId || undefined,
+        severity: severity || undefined,
+        status_code: statusCode || undefined,
+        workflow_status: workflowStatus || undefined,
+        service: service.trim() || undefined,
+        region: region.trim() || undefined,
+        limit: PAGE_SIZE,
+        offset,
+      });
+      setItems(resp.items);
+      setTotal(resp.total);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load findings.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadFindings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, severity, statusCode, workflowStatus, service, region, scanId, offset]);
+
+  const handleWorkflowChange = async (findingId: string, nextStatus: WorkflowStatus) => {
+    setUpdatingStatus(true);
+    try {
+      const updated = await api.updateFindingStatus(findingId, nextStatus);
+      setSelectedDetail(updated);
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === findingId ? { ...row, workflow_status: updated.workflow_status } : row
+        )
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update finding status.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const openDetail = async (findingId: string) => {
+    setDetailLoading(true);
+    setCopiedField(null);
+    try {
+      const detail = await api.getFinding(findingId);
+      setSelectedDetail(detail);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load finding details.");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleCopy = async (field: "arn" | "check", value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      setCopiedField(null);
+    }
+  };
+
+  const resetFilters = () => {
+    setQ("");
+    setSeverity("");
+    setStatusCode("");
+    setWorkflowStatus("");
+    setService("");
+    setRegion("");
+    setOffset(0);
+    setSearchParams({});
+  };
+
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+  const pageEnd = Math.min(offset + PAGE_SIZE, total);
+  const hasFilters = Boolean(scanId || q || severity || statusCode || workflowStatus || service || region);
+
+  const columns = [
+    {
+      key: "severity",
+      header: "Severity",
+      width: pixel(120),
+      renderCell: (item: FindingSummary) => <SeverityBadge value={item.severity} />,
+    },
+    {
+      key: "status",
+      header: "Result",
+      width: pixel(104),
+      renderCell: (item: FindingSummary) => (
+        <CheckStatusBadge value={item.status_code} muted={item.is_muted} />
+      ),
+    },
+    {
+      key: "title",
+      header: "Check & resource",
+      width: proportional(3, { minWidth: 260 }),
+      renderCell: (item: FindingSummary) => (
+        <div className="min-w-0 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => void openDetail(item.id)}
+            className="block w-full text-left text-sm font-medium leading-snug text-[var(--color-text-primary)] hover:text-[var(--color-text-accent)] transition-colors cursor-pointer"
+          >
+            {item.title}
+          </button>
+          <div className="font-mono text-xs text-[var(--color-text-accent)] break-all">
+            {item.check_id}
+          </div>
+          <div className="font-mono text-[11px] text-[var(--color-text-secondary)] break-all">
+            {item.resource_id}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "service",
+      header: "Service & region",
+      width: pixel(140),
+      renderCell: (item: FindingSummary) => (
+        <div className="whitespace-nowrap text-xs">
+          <div className="font-mono font-medium uppercase text-[var(--color-text-primary)]">
+            {item.service}
+          </div>
+          <div className="text-[var(--color-text-secondary)]">{item.region}</div>
+        </div>
+      ),
+    },
+    {
+      key: "workflow",
+      header: "Workflow",
+      width: pixel(140),
+      renderCell: (item: FindingSummary) => <WorkflowStatusBadge value={item.workflow_status} />,
+    },
+    {
+      key: "inspect",
+      header: "Inspect",
+      width: pixel(96),
+      align: "end" as const,
+      renderCell: (item: FindingSummary) => (
+        <Button
+          label="Details"
+          variant="secondary"
+          size="sm"
+          onClick={() => void openDetail(item.id)}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <Heading level={1} weight="medium">
+            Security findings
+          </Heading>
+          <Text size="sm" color="secondary">
+            Search controls, filter by severity or service, and manage triage lifecycle
+          </Text>
+        </div>
+
+        {hasFilters && (
+          <Button
+            label="Reset filters"
+            variant="secondary"
+            size="sm"
+            icon={<RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />}
+            onClick={resetFilters}
+          />
+        )}
+      </div>
+
+      {/* Astryx TabList for Severity Filtering */}
+      <TabList
+        value={severity || "ALL"}
+        edge="bleed"
+        hasDivider
+        onChange={(next) => {
+          setOffset(0);
+          setSeverity(next === "ALL" ? "" : next);
+        }}
+      >
+        {SEVERITY_TABS.map((sev) => (
+          <Tab key={sev} value={sev} label={sev === "ALL" ? "All severities" : sev} />
+        ))}
+      </TabList>
+
+      {/* Elevated Filter Bar */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="ck-panel rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+      >
+        <div className="sm:col-span-2">
+          <TextInput
+            type="search"
+            label="Search"
+            startIcon="search"
+            placeholder="Check ID, title, or ARN"
+            value={q}
+            hasClear
+            onChange={(val) => {
+              setOffset(0);
+              setQ(val);
+            }}
+          />
+        </div>
+
+        <Selector
+          label="Result"
+          value={statusCode || "ALL"}
+          onChange={(val) => {
+            setOffset(0);
+            setStatusCode(!val || val === "ALL" ? "" : val);
+          }}
+          options={[
+            { value: "ALL", label: "All results" },
+            { value: "FAIL", label: "FAIL" },
+            { value: "PASS", label: "PASS" },
+            { value: "MANUAL", label: "MANUAL" },
+            { value: "MUTED", label: "MUTED" },
+          ]}
+        />
+
+        <Selector
+          label="Workflow"
+          value={workflowStatus || "ALL"}
+          onChange={(val) => {
+            setOffset(0);
+            setWorkflowStatus(!val || val === "ALL" ? "" : val);
+          }}
+          options={[
+            { value: "ALL", label: "All states" },
+            ...WORKFLOW_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+          ]}
+        />
+
+        <TextInput
+          label="Service"
+          placeholder="s3, iam, sqs"
+          value={service}
+          onChange={(val) => {
+            setOffset(0);
+            setService(val);
+          }}
+        />
+
+        <TextInput
+          label="Region"
+          placeholder="us-east-1"
+          value={region}
+          onChange={(val) => {
+            setOffset(0);
+            setRegion(val);
+          }}
+        />
+      </motion.div>
+
+      {error && <Banner status="error" title={error} />}
+
+      {/* Findings Table */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+        className="ck-panel rounded-[14px] overflow-hidden"
+      >
+        <Table
+          data={items}
+          columns={columns}
+          idKey="id"
+          density="balanced"
+          hasHover
+          rowCount={total}
+          rowIndexStart={offset + 1}
+          emptyState={
+            <div className="py-10 text-center text-sm text-[var(--color-text-secondary)]">
+              {loading ? "Loading findings..." : "No findings match your filters."}
+            </div>
+          }
+        />
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-t border-[var(--color-border)] text-xs text-[var(--color-text-secondary)]">
+          <span className="tabular-nums">
+            Showing {total === 0 ? 0 : offset + 1}–{pageEnd} of {total} findings
+          </span>
+          <Pagination
+            page={currentPage}
+            totalItems={total}
+            pageSize={PAGE_SIZE}
+            size="sm"
+            variant="pages"
+            onChange={(nextPage) => setOffset((nextPage - 1) * PAGE_SIZE)}
+          />
+        </div>
+      </motion.div>
+
+      {/* Astryx Drawer Inspector */}
+      <Drawer
+        isOpen={Boolean(selectedDetail || detailLoading)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedDetail(null);
+        }}
+        label="Finding details and remediation"
+        side="end"
+        width={540}
+        padding={6}
+      >
+        {detailLoading && !selectedDetail ? (
+          <div className="py-8 text-sm text-[var(--color-text-secondary)]">
+            Loading finding metadata...
+          </div>
+        ) : (
+          selectedDetail && (
+            <motion.div
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-medium text-[var(--color-text-accent)] break-all">
+                    {selectedDetail.check_id}
+                  </span>
+                  <Button
+                    label={copiedField === "check" ? "Copied" : "Copy ID"}
+                    variant="secondary"
+                    size="sm"
+                    icon={
+                      copiedField === "check" ? (
+                        <Check size={13} strokeWidth={1.6} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
+                      )
+                    }
+                    onClick={() => void handleCopy("check", selectedDetail.check_id)}
+                  />
+                </div>
+                <Heading level={2} weight="medium">
+                  {selectedDetail.title}
+                </Heading>
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <SeverityBadge value={selectedDetail.severity} />
+                  <CheckStatusBadge
+                    value={selectedDetail.status_code}
+                    muted={selectedDetail.is_muted}
+                  />
+                  <WorkflowStatusBadge value={selectedDetail.workflow_status} />
+                </div>
+              </div>
+
+              <Divider />
+
+              <div className="space-y-2">
+                <Text size="xsm" weight="medium" color="secondary" display="block">
+                  Workflow triage status
+                </Text>
+                <SegmentedControl
+                  label="Workflow triage status"
+                  layout="fill"
+                  size="sm"
+                  isDisabled={updatingStatus}
+                  value={selectedDetail.workflow_status}
+                  onChange={(next) =>
+                    void handleWorkflowChange(selectedDetail.id, next as WorkflowStatus)
+                  }
+                >
+                  {WORKFLOW_OPTIONS.map((opt) => (
+                    <SegmentedControlItem key={opt.value} value={opt.value} label={opt.label} />
+                  ))}
+                </SegmentedControl>
+              </div>
+
+              <div className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 space-y-2.5 text-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[var(--color-text-secondary)]">Resource ARN / ID</div>
+                    <div className="font-mono text-[var(--color-text-primary)] break-all">
+                      {selectedDetail.resource_id}
+                    </div>
+                  </div>
+                  <Button
+                    label={copiedField === "arn" ? "Copied" : "Copy"}
+                    variant="secondary"
+                    size="sm"
+                    icon={
+                      copiedField === "arn" ? (
+                        <Check size={13} strokeWidth={1.6} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
+                      )
+                    }
+                    onClick={() => void handleCopy("arn", selectedDetail.resource_id)}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-1 pt-1">
+                  <div>
+                    <span className="text-[var(--color-text-secondary)]">Service: </span>
+                    <span className="font-mono font-medium text-[var(--color-text-primary)]">
+                      {selectedDetail.service}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--color-text-secondary)]">Region: </span>
+                    <span className="font-mono font-medium text-[var(--color-text-primary)]">
+                      {selectedDetail.region}
+                    </span>
+                  </div>
+                  {selectedDetail.resource_type && (
+                    <div>
+                      <span className="text-[var(--color-text-secondary)]">Type: </span>
+                      <span className="text-[var(--color-text-primary)]">
+                        {selectedDetail.resource_type}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Text size="xsm" weight="medium" color="secondary" display="block">
+                  Status detail
+                </Text>
+                <Text size="sm" color="primary" display="block">
+                  {selectedDetail.status_detail || "No status detail provided."}
+                </Text>
+              </div>
+
+              {selectedDetail.description && (
+                <div className="space-y-1.5">
+                  <Text size="xsm" weight="medium" color="secondary" display="block">
+                    Description
+                  </Text>
+                  <Text size="sm" color="secondary" display="block">
+                    {selectedDetail.description}
+                  </Text>
+                </div>
+              )}
+
+              {selectedDetail.risk_details && (
+                <div className="space-y-1.5">
+                  <Text size="xsm" weight="medium" color="secondary" display="block">
+                    Security risk
+                  </Text>
+                  <Text size="sm" color="secondary" display="block">
+                    {selectedDetail.risk_details}
+                  </Text>
+                </div>
+              )}
+
+              <div className="rounded-[12px] border border-[var(--color-border-emphasized)] bg-[var(--color-accent-muted)] p-4 space-y-2.5">
+                <Text size="xsm" weight="medium" color="accent" display="block">
+                  Remediation playbook
+                </Text>
+                <Text size="sm" color="primary" display="block">
+                  {selectedDetail.remediation_desc ||
+                    "Follow AWS security best practices for this control."}
+                </Text>
+                {selectedDetail.remediation_references.length > 0 && (
+                  <div className="pt-1 space-y-1.5">
+                    {selectedDetail.remediation_references.map((url) => (
+                      <div key={url} className="flex items-start gap-1.5">
+                        <ExternalLink
+                          size={13}
+                          strokeWidth={1.6}
+                          className="text-[var(--color-icon-accent)] mt-1 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <Link href={url} isExternalLink size="xsm">
+                          {url}
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {Object.keys(selectedDetail.compliance).length > 0 && (
+                <div className="space-y-2">
+                  <Text size="xsm" weight="medium" color="secondary" display="block">
+                    Compliance frameworks
+                  </Text>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(selectedDetail.compliance).map(([framework, controls]) => (
+                      <Badge
+                        key={framework}
+                        variant="neutral"
+                        label={`${framework}: ${
+                          Array.isArray(controls) ? controls.join(", ") : String(controls)
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )
+        )}
+      </Drawer>
+    </div>
+  );
+}

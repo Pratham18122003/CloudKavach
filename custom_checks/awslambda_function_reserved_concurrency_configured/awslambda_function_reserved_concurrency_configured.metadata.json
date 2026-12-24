@@ -1,0 +1,38 @@
+{
+  "Provider": "aws",
+  "CheckID": "awslambda_function_reserved_concurrency_configured",
+  "CheckTitle": "Lambda function has reserved concurrency configured",
+  "CheckType": [
+    "Software and Configuration Checks/AWS Security Best Practices"
+  ],
+  "ServiceName": "awslambda",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "medium",
+  "ResourceType": "AwsLambdaFunction",
+  "ResourceGroup": "serverless",
+  "Description": "Checks whether AWS Lambda functions have ReservedConcurrentExecutions configured so a single function spike cannot exhaust the account's unreserved concurrency pool.",
+  "Risk": "Without reserved concurrency limits, an invocation spike or denial-of-wallet attack on one Lambda function can consume all regional concurrency and starve critical workloads in the same AWS account.",
+  "RelatedUrl": "",
+  "AdditionalURLs": [
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+  ],
+  "Remediation": {
+    "Code": {
+      "CLI": "aws lambda put-function-concurrency --function-name <FUNCTION_NAME> --reserved-concurrent-executions 100",
+      "NativeIaC": "```yaml\nType: AWS::Lambda::Function\nProperties:\n  FunctionName: my-function\n  ReservedConcurrentExecutions: 100\n```",
+      "Other": "1. Open AWS Lambda > Functions.\n2. Select the function > Configuration > Concurrency.\n3. Edit Concurrency and set an appropriate Reserved Concurrency limit.",
+      "Terraform": "```hcl\nresource \"aws_lambda_function\" \"example\" {\n  function_name                  = \"my-function\"\n  reserved_concurrent_executions = 100\n}\n```"
+    },
+    "Recommendation": {
+      "Text": "Configure reserved concurrency on production and internet-facing Lambda functions to isolate blast radius and prevent account-wide throttling.",
+      "Url": ""
+    }
+  },
+  "Categories": [
+    "resilience"
+  ],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Custom CloudKavach check"
+}

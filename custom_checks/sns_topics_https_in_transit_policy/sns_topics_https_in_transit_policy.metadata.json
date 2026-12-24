@@ -1,0 +1,39 @@
+{
+  "Provider": "aws",
+  "CheckID": "sns_topics_https_in_transit_policy",
+  "CheckTitle": "SNS topic policy enforces HTTPS encryption in transit (aws:SecureTransport)",
+  "CheckType": [
+    "Software and Configuration Checks/AWS Security Best Practices",
+    "Effects/Data Exposure"
+  ],
+  "ServiceName": "sns",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "AwsSnsTopic",
+  "ResourceGroup": "messaging",
+  "Description": "Evaluates whether Amazon SNS topic access policies explicitly deny API calls when aws:SecureTransport is false, ensuring publishers and subscribers use HTTPS.",
+  "Risk": "Without an aws:SecureTransport Deny policy on the SNS topic, callers may publish or manage messages over plain HTTP, risking interception or tampering.",
+  "RelatedUrl": "",
+  "AdditionalURLs": [
+    "https://docs.aws.amazon.com/sns/latest/dg/sns-security-best-practices.html"
+  ],
+  "Remediation": {
+    "Code": {
+      "CLI": "aws sns set-topic-attributes --topic-arn <TOPIC_ARN> --attribute-name Policy --attribute-value '<POLICY_JSON>'",
+      "NativeIaC": "```yaml\nType: AWS::SNS::TopicPolicy\nProperties:\n  Topics:\n    - !Ref MyTopic\n  PolicyDocument:\n    Version: '2012-10-17'\n    Statement:\n      - Sid: DenyInsecureTransport\n        Effect: Deny\n        Principal: '*'\n        Action: 'sns:*'\n        Resource: !Ref MyTopic\n        Condition:\n          Bool:\n            aws:SecureTransport: 'false'\n```",
+      "Other": "1. Open Amazon SNS > Topics.\n2. Edit the topic Access Policy.\n3. Add a Deny statement for Principal '*' and Action 'sns:*' where Bool aws:SecureTransport equals 'false'.",
+      "Terraform": "```hcl\nresource \"aws_sns_topic_policy\" \"enforce_tls\" {\n  arn = aws_sns_topic.example.arn\n  policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Sid       = \"DenyInsecureTransport\"\n      Effect    = \"Deny\"\n      Principal = \"*\"\n      Action    = \"sns:*\"\n      Resource  = aws_sns_topic.example.arn\n      Condition = { Bool = { \"aws:SecureTransport\" = \"false\" } }\n    }]\n  })\n}\n```"
+    },
+    "Recommendation": {
+      "Text": "Enforce HTTPS in transit on every SNS topic by adding an explicit Deny statement conditioned on aws:SecureTransport equals false.",
+      "Url": ""
+    }
+  },
+  "Categories": [
+    "encryption"
+  ],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Custom CloudKavach check"
+}
