@@ -6,7 +6,8 @@ import uuid
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, load_only
 
 from app.core.security import decode_access_token
 from app.db.session import get_db
@@ -37,7 +38,19 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    user = db.get(User, user_id)
+    user = db.scalar(
+        select(User)
+        .options(
+            load_only(
+                User.id,
+                User.email,
+                User.full_name,
+                User.is_active,
+                User.created_at,
+            )
+        )
+        .where(User.id == user_id)
+    )
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

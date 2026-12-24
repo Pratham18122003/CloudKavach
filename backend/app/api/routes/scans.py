@@ -59,13 +59,13 @@ def create_scan(
     db: Session = Depends(get_db),
 ) -> ScanResponse:
     """Queue an asynchronous scan job for an owned AWS account (max 1 active per account)."""
-    account = db.scalar(
-        select(AWSAccount).where(
+    account_id = db.scalar(
+        select(AWSAccount.id).where(
             AWSAccount.id == payload.aws_account_id,
             AWSAccount.user_id == current_user.id,
         )
     )
-    if account is None:
+    if account_id is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="AWS account not found.",
@@ -73,7 +73,7 @@ def create_scan(
 
     existing_active = db.scalar(
         select(Scan.id).where(
-            Scan.aws_account_id == account.id,
+            Scan.aws_account_id == account_id,
             Scan.status.in_(["queued", "running"]),
         )
     )
@@ -85,7 +85,7 @@ def create_scan(
 
     scan = Scan(
         user_id=current_user.id,
-        aws_account_id=account.id,
+        aws_account_id=account_id,
         status="queued",
         scan_scope=payload.scope.model_dump(),
     )

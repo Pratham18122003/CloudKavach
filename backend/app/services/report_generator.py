@@ -64,7 +64,7 @@ def generate_csv_report(
         "remediation",
     ]
 
-    with output_path.open("w", encoding="utf-8", newline="") as fh:
+    with output_path.open("w", encoding="utf-8", newline="", buffering=65536) as fh:
         writer = csv.writer(fh)
         writer.writerow(headers)
         for item in findings:

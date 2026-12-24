@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -276,9 +277,7 @@ def _load_ocsf_records(raw_text: str) -> list[dict[str, Any]]:
     raise OCSFParseError("OCSF output must be a JSON array, JSON object, or JSON-lines.")
 
 
-def parse_ocsf_text(raw_text: str) -> ParsedScanResult:
-    """Parse raw Prowler JSON-OCSF text into a structured ParsedScanResult."""
-    records = _load_ocsf_records(raw_text)
+def _parse_records(records: Iterable[Any]) -> ParsedScanResult:
     findings: list[ParsedFinding] = []
     counts_by_status: dict[str, int] = {}
     counts_by_severity: dict[str, int] = {}
@@ -309,6 +308,29 @@ def parse_ocsf_text(raw_text: str) -> ParsedScanResult:
     )
 
 
+def parse_ocsf_text(raw_text: str) -> ParsedScanResult:
+    """Parse raw Prowler JSON-OCSF text into a structured ParsedScanResult."""
+    return _parse_records(_load_ocsf_records(raw_text))
+
+
+def _iter_ndjson_stream(path: Path) -> Iterable[dict[str, Any]]:
+    """Stream JSON-lines one object at a time without duplicating file text in memory."""
+    with path.open("r", encoding="utf-8") as fh:
+        for line_no, line in enumerate(fh, start=1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                item = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise OCSFParseError(
+                    f"Malformed JSON line {line_no} in OCSF output: {exc}"
+                ) from exc
+            if not isinstance(item, dict):
+                raise OCSFParseError(f"Line {line_no} in OCSF output must be a JSON object.")
+            yield item
+
+
 def parse_ocsf_file(
     file_path: str | Path,
     *,
@@ -324,6 +346,27 @@ def parse_ocsf_file(
         raise OCSFOutputTooLargeError(
             f"OCSF output file size ({file_size} bytes) exceeds limit ({max_bytes} bytes)."
         )
+
+    # Stream NDJSON files when line 1 is already a complete JSON object and more lines follow.
+    with path.open("r", encoding="utf-8") as fh:
+        first_non_empty = ""
+        for line in fh:
+            candidate = line.strip()
+            if candidate:
+                first_non_empty = candidate
+                break
+        if not first_non_empty:
+            return ParsedScanResult()
+        if first_non_empty.startswith("{"):
+            try:
+                json.loads(first_non_empty)
+                is_single_line_obj = True
+            except json.JSONDecodeError:
+                is_single_line_obj = False
+            if is_single_line_obj:
+                has_more = any(line.strip() for line in fh)
+                if has_more:
+                    return _parse_records(_iter_ndjson_stream(path))
 
     raw_text = path.read_text(encoding="utf-8")
     return parse_ocsf_text(raw_text)

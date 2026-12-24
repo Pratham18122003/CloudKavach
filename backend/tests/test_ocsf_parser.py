@@ -136,3 +136,24 @@ def test_parse_ocsf_error_cases(tmp_path: Path) -> None:
     invalid_status["status_code"] = "BOGUS"
     with pytest.raises(OCSFParseError):
         parse_ocsf_text(json.dumps([invalid_status]))
+
+
+def test_parse_ocsf_file_streams_ndjson_with_exact_parity(tmp_path: Path) -> None:
+    records = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    ndjson_file = tmp_path / "streamed.ocsf.json"
+    ndjson_file.write_text("\n".join(json.dumps(item) for item in records) + "\n", encoding="utf-8")
+
+    file_result = parse_ocsf_file(ndjson_file)
+    text_result = parse_ocsf_text(FIXTURE_PATH.read_text(encoding="utf-8"))
+    assert file_result.total_records == text_result.total_records
+    assert file_result.counts_by_status == text_result.counts_by_status
+    assert file_result.counts_by_severity == text_result.counts_by_severity
+
+    empty_file = tmp_path / "empty.ocsf.json"
+    empty_file.write_text("   \n\n", encoding="utf-8")
+    assert parse_ocsf_file(empty_file).total_records == 0
+
+    bad_ndjson = tmp_path / "bad_stream.ocsf.json"
+    bad_ndjson.write_text(json.dumps(records[0]) + "\n{not valid json\n", encoding="utf-8")
+    with pytest.raises(OCSFParseError):
+        parse_ocsf_file(bad_ndjson)

@@ -156,3 +156,13 @@ def test_dashboard_and_findings_search_filter_detail_and_isolation(
     # Per-user access control: user B cannot see user A's findings
     assert client.get("/api/findings", headers=headers_b).json()["total"] == 0
     assert client.get(f"/api/findings/{finding_id}", headers=headers_b).status_code == 404
+
+    # Security headers and severity-first sorting
+    sev_resp = client.get("/api/findings?sort=severity", headers=headers_a)
+    assert sev_resp.status_code == 200
+    assert sev_resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert sev_resp.headers.get("X-Frame-Options") == "DENY"
+    assert sev_resp.headers.get("Referrer-Policy") == "no-referrer"
+    assert sev_resp.headers.get("Cache-Control") == "no-store"
+    sorted_severities = [item["severity"] for item in sev_resp.json()["items"]]
+    assert sorted_severities[0] == "Critical"

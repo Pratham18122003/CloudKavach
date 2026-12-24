@@ -73,6 +73,7 @@ def claim_next_queued_scan(db: Session) -> uuid.UUID | None:
 
 
 _FINGERPRINT_BATCH_SIZE = 500
+_INSERT_CHUNK_SIZE = 1000
 
 
 def _load_prior_finding_state(
@@ -113,6 +114,7 @@ def process_scan(
     runner: RunnerFn = run_prowler_scan,
 ) -> Scan:
     """Execute a claimed scan via Prowler, parse OCSF output, score, and persist findings."""
+    start_clock = time.monotonic()
     scan = db.get(Scan, scan_id)
     if scan is None:
         raise ValueError(f"Scan {scan_id} does not exist.")
@@ -233,7 +235,9 @@ def process_scan(
         )
 
     if finding_rows:
-        db.add_all(finding_rows)
+        for idx in range(0, len(finding_rows), _INSERT_CHUNK_SIZE):
+            db.add_all(finding_rows[idx : idx + _INSERT_CHUNK_SIZE])
+            db.flush()
 
     score_breakdown = compute_security_score(parsed.findings)
     scan.score = score_breakdown.score
@@ -247,6 +251,15 @@ def process_scan(
     scan.completed_at = now
     db.commit()
     db.refresh(scan)
+    elapsed_ms = int((time.monotonic() - start_clock) * 1000)
+    logger.info(
+        "Scan %s completed in %dms (findings=%d, failed=%d, score=%s)",
+        scan.id,
+        elapsed_ms,
+        scan.total_findings,
+        scan.failed_findings,
+        scan.score,
+    )
     return scan
 
 

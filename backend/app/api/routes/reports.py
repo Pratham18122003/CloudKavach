@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
@@ -61,10 +61,30 @@ def create_report(
         )
 
     account = db.get(AWSAccount, scan.aws_account_id)
+    report_columns = (
+        Finding.check_id,
+        Finding.title,
+        Finding.severity,
+        Finding.status_code,
+        Finding.is_muted,
+        Finding.workflow_status,
+        Finding.service,
+        Finding.region,
+        Finding.resource_id,
+        Finding.status_detail,
+        Finding.remediation_desc,
+    )
+    findings_stmt = select(Finding).options(load_only(*report_columns)).where(
+        Finding.scan_id == scan.id
+    )
+    if payload.format == "pdf":
+        # PDF reports summarize and tabulate non-muted failed findings only.
+        findings_stmt = findings_stmt.where(
+            Finding.status_code == "FAIL",
+            Finding.is_muted.is_(False),
+        )
     findings = db.scalars(
-        select(Finding)
-        .where(Finding.scan_id == scan.id)
-        .order_by(Finding.status_code.asc(), Finding.severity.asc(), Finding.check_id.asc())
+        findings_stmt.order_by(Finding.status_code.asc(), Finding.severity.asc(), Finding.check_id.asc())
     ).all()
 
     report_id = uuid.uuid4()

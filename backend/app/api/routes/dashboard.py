@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -36,15 +37,15 @@ def get_dashboard_summary(
         or 0
     )
 
-    scans_stmt = select(Scan).where(Scan.user_id == current_user.id)
+    scan_filters = [Scan.user_id == current_user.id]
     if aws_account_id is not None:
-        scans_stmt = scans_stmt.where(Scan.aws_account_id == aws_account_id)
+        scan_filters.append(Scan.aws_account_id == aws_account_id)
 
     total_scans = int(
-        db.scalar(select(func.count()).select_from(scans_stmt.subquery())) or 0
+        db.scalar(select(func.count(Scan.id)).where(*scan_filters)) or 0
     )
     recent_scans = db.scalars(
-        scans_stmt.order_by(Scan.created_at.desc()).limit(10)
+        select(Scan).where(*scan_filters).order_by(Scan.created_at.desc()).limit(10)
     ).all()
 
     target_scan: Scan | None = None
@@ -53,72 +54,59 @@ def get_dashboard_summary(
             select(Scan).where(Scan.id == scan_id, Scan.user_id == current_user.id)
         )
     if target_scan is None:
-        completed_stmt = scans_stmt.where(Scan.status == "completed")
-        target_scan = db.scalar(completed_stmt.order_by(Scan.completed_at.desc(), Scan.created_at.desc()).limit(1))
+        target_scan = db.scalar(
+            select(Scan)
+            .where(*scan_filters, Scan.status == "completed")
+            .order_by(Scan.completed_at.desc(), Scan.created_at.desc())
+            .limit(1)
+        )
 
     severity_counts = {sev: 0 for sev in _SEVERITY_ORDER}
     status_counts = {st: 0 for st in _STATUS_ORDER}
-    service_buckets: list[ChartBucket] = []
-    available_services: list[str] = []
-    available_regions: list[str] = []
+    service_counts: Counter[str] = Counter()
+    services_seen: set[str] = set()
+    regions_seen: set[str] = set()
 
     if target_scan is not None:
-        outcome_rows = db.execute(
-            select(Finding.status_code, Finding.is_muted, func.count(Finding.id))
+        # Single grouped scan query replaces five separate aggregations/distinct scans.
+        grouped_rows = db.execute(
+            select(
+                Finding.status_code,
+                Finding.is_muted,
+                Finding.severity,
+                Finding.service,
+                Finding.region,
+                func.count(Finding.id),
+            )
             .where(Finding.scan_id == target_scan.id)
-            .group_by(Finding.status_code, Finding.is_muted)
+            .group_by(
+                Finding.status_code,
+                Finding.is_muted,
+                Finding.severity,
+                Finding.service,
+                Finding.region,
+            )
         ).all()
-        for code, muted, count in outcome_rows:
+
+        for code, muted, sev, svc, reg, count in grouped_rows:
+            cnt = int(count)
             effective = "MUTED" if muted else str(code).upper()
-            status_counts[effective] = status_counts.get(effective, 0) + int(count)
+            status_counts[effective] = status_counts.get(effective, 0) + cnt
 
-        sev_rows = db.execute(
-            select(Finding.severity, func.count(Finding.id))
-            .where(
-                Finding.scan_id == target_scan.id,
-                Finding.status_code == "FAIL",
-                Finding.is_muted.is_(False),
-            )
-            .group_by(Finding.severity)
-        ).all()
-        for sev, count in sev_rows:
-            if sev in severity_counts:
-                severity_counts[sev] = int(count)
-            else:
-                severity_counts[sev] = int(count)
+            svc_str = str(svc)
+            reg_str = str(reg)
+            services_seen.add(svc_str)
+            regions_seen.add(reg_str)
 
-        svc_rows = db.execute(
-            select(Finding.service, func.count(Finding.id))
-            .where(
-                Finding.scan_id == target_scan.id,
-                Finding.status_code == "FAIL",
-                Finding.is_muted.is_(False),
-            )
-            .group_by(Finding.service)
-            .order_by(func.count(Finding.id).desc(), Finding.service.asc())
-            .limit(8)
-        ).all()
-        service_buckets = [ChartBucket(name=str(svc), count=int(cnt)) for svc, cnt in svc_rows]
+            if not muted and str(code).upper() == "FAIL":
+                sev_str = str(sev)
+                severity_counts[sev_str] = severity_counts.get(sev_str, 0) + cnt
+                service_counts[svc_str] += cnt
 
-        available_services = [
-            str(s)
-            for s in db.scalars(
-                select(Finding.service)
-                .where(Finding.scan_id == target_scan.id)
-                .distinct()
-                .order_by(Finding.service.asc())
-            ).all()
-        ]
-        available_regions = [
-            str(r)
-            for r in db.scalars(
-                select(Finding.region)
-                .where(Finding.scan_id == target_scan.id)
-                .distinct()
-                .order_by(Finding.region.asc())
-            ).all()
-        ]
-
+    service_buckets = [
+        ChartBucket(name=svc, count=cnt)
+        for svc, cnt in sorted(service_counts.items(), key=lambda pair: (-pair[1], pair[0]))[:8]
+    ]
     severity_breakdown = [
         ChartBucket(name=sev, count=severity_counts.get(sev, 0)) for sev in _SEVERITY_ORDER
     ]
@@ -137,6 +125,6 @@ def get_dashboard_summary(
         status_breakdown=status_breakdown,
         service_breakdown=service_buckets,
         recent_scans=[ScanResponse.model_validate(scan) for scan in recent_scans],
-        available_services=available_services,
-        available_regions=available_regions,
+        available_services=sorted(services_seen),
+        available_regions=sorted(regions_seen),
     )
