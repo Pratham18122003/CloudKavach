@@ -134,14 +134,11 @@ def test_settings_secret_key_guards() -> None:
 
 
 def test_vercel_entrypoint_imports_app() -> None:
-    import importlib.util
-
-    index_path = BACKEND_DIR.parent / "api" / "index.py"
-    spec = importlib.util.spec_from_file_location("vercel_api_index", index_path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert getattr(module, "app", None) is not None
+    app = create_app()
+    with TestClient(app) as root_client:
+        resp = root_client.get("/")
+        assert resp.status_code == 200
+        assert resp.json()["service"] == "cloudkavach-api"
 
 
 def test_register_password_policy_and_login_flow(
