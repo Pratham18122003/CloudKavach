@@ -123,6 +123,26 @@ def test_settings_secret_key_guards() -> None:
     with pytest.raises(ValueError, match="overridden"):
         Settings(app_env="production")
 
+    assert (
+        Settings(database_url="postgres://user:pass@host:5432/cloudkavach").database_url
+        == "postgresql+psycopg://user:pass@host:5432/cloudkavach"
+    )
+    assert (
+        Settings(database_url="postgresql://user:pass@host:5432/cloudkavach").database_url
+        == "postgresql+psycopg://user:pass@host:5432/cloudkavach"
+    )
+
+
+def test_vercel_entrypoint_imports_app() -> None:
+    import importlib.util
+
+    index_path = BACKEND_DIR.parent / "api" / "index.py"
+    spec = importlib.util.spec_from_file_location("vercel_api_index", index_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert getattr(module, "app", None) is not None
+
 
 def test_register_password_policy_and_login_flow(
     client: TestClient, db_session: Session

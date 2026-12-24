@@ -14,6 +14,7 @@ import type {
 } from "../types/api";
 
 const TOKEN_STORAGE_KEY = "cloudguard_access_token";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -46,7 +47,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     headers,
   });
@@ -221,7 +222,7 @@ export const api = {
 
   async downloadReport(reportId: string, fallbackFilename: string): Promise<void> {
     const token = getStoredToken();
-    const response = await fetch(`/api/reports/${reportId}`, {
+    const response = await fetch(`${API_BASE}/api/reports/${reportId}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!response.ok) {
