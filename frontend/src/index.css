@@ -5,144 +5,99 @@
 @import "@astryxdesign/core/astryx.css";
 @import "./themes/cloudkavach.css";
 
-/* Signature Security Operations Palettes layered over Astryx CloudKavach theme */
+/* Restrained, instrument-grade surface ramps layered over Astryx CloudKavach theme */
 :root,
-:root[data-ck-palette="obsidian"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #060911;
-  --color-background-surface: #0c1220;
-  --color-background-card: #0e1627;
-  --color-background-popover: #111b30;
-  --color-background-muted: #162138;
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-text-disabled: #64748b;
-  --color-icon-primary: #f1f5f9;
-  --color-icon-secondary: #94a3b8;
-  --color-border: rgba(148, 163, 184, 0.14);
-  --color-border-emphasized: rgba(56, 189, 248, 0.28);
-  --color-border-control: rgba(148, 163, 184, 0.24);
-  --color-accent: #22d3ee;
-  --color-on-accent: #041018;
-  --color-accent-muted: rgba(34, 211, 238, 0.14);
-  --color-text-accent: #38bdf8;
-  --color-icon-accent: #22d3ee;
-  --color-track: #1b2740;
-  --ck-accent-2: #10b981;
-  --ck-aura-1: rgba(34, 211, 238, 0.14);
-  --ck-aura-2: rgba(16, 185, 129, 0.1);
-  --ck-border-glow: rgba(34, 211, 238, 0.42);
-  --ck-grid-line: rgba(148, 163, 184, 0.045);
-  --ck-card-bg: linear-gradient(180deg, rgba(16, 24, 42, 0.92), rgba(11, 17, 31, 0.96));
-  --ck-card-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+:root[data-ck-palette="graphite"] [data-astryx-theme="cloudkavach"] {
+  --color-background-body: #141415;
+  --color-background-surface: #19191b;
+  --color-background-card: #19191b;
+  --color-background-popover: #202023;
+  --color-background-muted: #232325;
+  --color-text-primary: #ededed;
+  --color-text-secondary: #a1a1a6;
+  --color-text-disabled: #85858b;
+  --color-icon-primary: #ededed;
+  --color-icon-secondary: #85858b;
+  --color-border: rgba(237, 237, 237, 0.08);
+  --color-border-emphasized: rgba(237, 237, 237, 0.16);
+  --color-border-control: rgba(237, 237, 237, 0.18);
+  --color-accent: #38bdf8;
+  --color-on-accent: #09131c;
+  --color-accent-muted: rgba(56, 189, 248, 0.13);
+  --color-text-accent: #7dd3fc;
+  --color-icon-accent: #38bdf8;
+  --color-track: #27272a;
+  --ck-top-highlight: rgba(255, 255, 255, 0.06);
+  --ck-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-:root[data-ck-palette="sentinel"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #070814;
-  --color-background-surface: #0f1126;
-  --color-background-card: #12152f;
-  --color-background-popover: #161a39;
-  --color-background-muted: #1b2042;
-  --color-text-primary: #f5f3ff;
-  --color-text-secondary: #a5b4fc;
-  --color-text-disabled: #6366f1;
-  --color-icon-primary: #f5f3ff;
-  --color-icon-secondary: #a5b4fc;
-  --color-border: rgba(165, 180, 252, 0.15);
-  --color-border-emphasized: rgba(129, 140, 248, 0.34);
-  --color-border-control: rgba(165, 180, 252, 0.24);
-  --color-accent: #818cf8;
-  --color-on-accent: #090b1a;
-  --color-accent-muted: rgba(129, 140, 248, 0.16);
-  --color-text-accent: #a5b4fc;
-  --color-icon-accent: #818cf8;
-  --color-track: #1f244a;
-  --ck-accent-2: #38bdf8;
-  --ck-aura-1: rgba(99, 102, 241, 0.18);
-  --ck-aura-2: rgba(56, 189, 248, 0.11);
-  --ck-border-glow: rgba(129, 140, 248, 0.45);
-  --ck-grid-line: rgba(165, 180, 252, 0.045);
-  --ck-card-bg: linear-gradient(180deg, rgba(20, 24, 52, 0.92), rgba(13, 16, 36, 0.96));
-  --ck-card-shadow: 0 14px 36px -18px rgba(4, 5, 20, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-:root[data-ck-palette="emerald"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #050c0a;
-  --color-background-surface: #0a1714;
-  --color-background-card: #0c1d19;
-  --color-background-popover: #10241f;
-  --color-background-muted: #142c26;
-  --color-text-primary: #ecfdf5;
-  --color-text-secondary: #86efac;
-  --color-text-disabled: #4ade80;
-  --color-icon-primary: #ecfdf5;
-  --color-icon-secondary: #6ee7b7;
-  --color-border: rgba(110, 231, 183, 0.15);
-  --color-border-emphasized: rgba(52, 211, 153, 0.34);
-  --color-border-control: rgba(110, 231, 183, 0.24);
-  --color-accent: #34d399;
-  --color-on-accent: #04150e;
-  --color-accent-muted: rgba(52, 211, 153, 0.15);
-  --color-text-accent: #6ee7b7;
-  --color-icon-accent: #34d399;
-  --color-track: #17342d;
-  --ck-accent-2: #2dd4bf;
-  --ck-aura-1: rgba(52, 211, 153, 0.15);
-  --ck-aura-2: rgba(45, 212, 191, 0.1);
-  --ck-border-glow: rgba(52, 211, 153, 0.44);
-  --ck-grid-line: rgba(110, 231, 183, 0.045);
-  --ck-card-bg: linear-gradient(180deg, rgba(14, 32, 27, 0.92), rgba(9, 21, 18, 0.96));
-  --ck-card-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+:root[data-ck-palette="ink"] [data-astryx-theme="cloudkavach"] {
+  --color-background-body: #0b0d14;
+  --color-background-surface: #11141c;
+  --color-background-card: #11141c;
+  --color-background-popover: #171b26;
+  --color-background-muted: #1a1e28;
+  --color-text-primary: #eef0f5;
+  --color-text-secondary: #a3a9b8;
+  --color-text-disabled: #7a8296;
+  --color-icon-primary: #eef0f5;
+  --color-icon-secondary: #7a8296;
+  --color-border: rgba(238, 240, 245, 0.08);
+  --color-border-emphasized: rgba(238, 240, 245, 0.16);
+  --color-border-control: rgba(238, 240, 245, 0.18);
+  --color-accent: #2dd4bf;
+  --color-on-accent: #061816;
+  --color-accent-muted: rgba(45, 212, 191, 0.13);
+  --color-text-accent: #5eead4;
+  --color-icon-accent: #2dd4bf;
+  --color-track: #1f2433;
+  --ck-top-highlight: rgba(238, 240, 245, 0.06);
+  --ck-panel-shadow: inset 0 1px 0 rgba(238, 240, 245, 0.06);
 }
 
 :root[data-ck-palette="daylight"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #f2f5fa;
+  --color-background-body: #fafafa;
   --color-background-surface: #ffffff;
   --color-background-card: #ffffff;
   --color-background-popover: #ffffff;
-  --color-background-muted: #e8eef6;
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-disabled: #64748b;
-  --color-icon-primary: #0f172a;
-  --color-icon-secondary: #475569;
-  --color-border: rgba(15, 23, 42, 0.09);
-  --color-border-emphasized: rgba(2, 132, 199, 0.3);
-  --color-border-control: rgba(15, 23, 42, 0.18);
-  --color-accent: #0284c7;
+  --color-background-muted: #f4f4f5;
+  --color-text-primary: #171717;
+  --color-text-secondary: #525252;
+  --color-text-disabled: #737373;
+  --color-icon-primary: #171717;
+  --color-icon-secondary: #737373;
+  --color-border: rgba(23, 23, 23, 0.08);
+  --color-border-emphasized: rgba(23, 23, 23, 0.16);
+  --color-border-control: rgba(23, 23, 23, 0.18);
+  --color-accent: #0369a1;
   --color-on-accent: #ffffff;
-  --color-accent-muted: rgba(2, 132, 199, 0.1);
+  --color-accent-muted: rgba(3, 105, 161, 0.1);
   --color-text-accent: #0369a1;
-  --color-icon-accent: #0284c7;
-  --color-track: #dfe6f0;
-  --ck-accent-2: #059669;
-  --ck-aura-1: rgba(2, 132, 199, 0.08);
-  --ck-aura-2: rgba(5, 150, 105, 0.06);
-  --ck-border-glow: rgba(2, 132, 199, 0.35);
-  --ck-grid-line: rgba(15, 23, 42, 0.035);
-  --ck-card-bg: #ffffff;
-  --ck-card-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --color-icon-accent: #0369a1;
+  --color-track: #e4e4e7;
+  --ck-top-highlight: transparent;
+  --ck-panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 @layer base {
-  html {
-    font-family: "Inter", system-ui, -apple-system, sans-serif;
+  html,
+  body {
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
     background-color: var(--color-background-body);
     color: var(--color-text-primary);
   }
 
   body {
-    font-family: "Inter", system-ui, -apple-system, sans-serif;
-    background-color: var(--color-background-body);
-    color: var(--color-text-primary);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   code,
   pre,
   kbd,
   .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   .tabular-nums {
@@ -150,65 +105,24 @@
   }
 }
 
-/* Precision cyber-operations backdrop + elevated tactile cards */
-.ck-atmosphere {
+.ck-shell {
   background-color: var(--color-background-body);
-  background-image:
-    radial-gradient(60rem 32rem at 15% -8%, var(--ck-aura-1), transparent 60%),
-    radial-gradient(48rem 28rem at 88% 4%, var(--ck-aura-2), transparent 58%),
-    linear-gradient(to right, var(--ck-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--ck-grid-line) 1px, transparent 1px);
-  background-size: auto, auto, 44px 44px, 44px 44px;
 }
 
 .ck-panel {
-  background: var(--ck-card-bg);
+  background-color: var(--color-background-card);
   border: 1px solid var(--color-border);
-  box-shadow: var(--ck-card-shadow);
-  transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: var(--ck-panel-shadow);
+  transition:
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ck-panel-interactive:hover {
-  border-color: var(--ck-border-glow);
+  border-color: var(--color-border-emphasized);
+  background-color: var(--color-background-surface);
 }
 
-.ck-hero-beam {
-  position: relative;
-  overflow: hidden;
-}
-
-.ck-hero-beam::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-accent), var(--ck-accent-2, var(--color-accent)), transparent);
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-@keyframes ckReticleSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-ck-reticle {
-  animation: ckReticleSpin 32s linear infinite;
-  transform-origin: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-ck-reticle {
-    animation: none !important;
-  }
-}
-
-/* Recharts crisp theme-aligned chrome */
 .recharts-cartesian-grid line {
   stroke: var(--color-border);
 }

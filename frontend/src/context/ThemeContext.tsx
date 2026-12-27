@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { Theme } from "@astryxdesign/core/theme";
 import { cloudkavachTheme } from "../themes/cloudkavach.js";
 
-export type PaletteId = "obsidian" | "sentinel" | "emerald" | "daylight";
+export type PaletteId = "graphite" | "ink" | "daylight";
 export type ColorMode = "dark" | "light";
 
 export interface PaletteMeta {
@@ -10,46 +10,34 @@ export interface PaletteMeta {
   label: string;
   tagline: string;
   mode: ColorMode;
-  primarySwatch: string;
-  secondarySwatch: string;
+  swatch: string;
 }
 
 export const PALETTES: PaletteMeta[] = [
   {
-    id: "obsidian",
-    label: "Obsidian Cyan",
-    tagline: "Carbon slate & electric cyan",
+    id: "graphite",
+    label: "Graphite",
+    tagline: "Neutral charcoal & sky signal",
     mode: "dark",
-    primarySwatch: "#22d3ee",
-    secondarySwatch: "#10b981",
+    swatch: "#38bdf8",
   },
   {
-    id: "sentinel",
-    label: "Sentinel Indigo",
-    tagline: "Deep midnight & cyber indigo",
+    id: "ink",
+    label: "Night Shift",
+    tagline: "Deep slate & calibrated teal",
     mode: "dark",
-    primarySwatch: "#818cf8",
-    secondarySwatch: "#38bdf8",
-  },
-  {
-    id: "emerald",
-    label: "Matrix Emerald",
-    tagline: "Stealth pine & tactical mint",
-    mode: "dark",
-    primarySwatch: "#34d399",
-    secondarySwatch: "#2dd4bf",
+    swatch: "#2dd4bf",
   },
   {
     id: "daylight",
-    label: "Audit Daylight",
-    tagline: "Crisp alabaster & sapphire",
+    label: "Daylight",
+    tagline: "Paper neutral & cobalt ink",
     mode: "light",
-    primarySwatch: "#0284c7",
-    secondarySwatch: "#059669",
+    swatch: "#0369a1",
   },
 ];
 
-const PALETTE_STORAGE_KEY = "cloudkavach_palette_v4";
+const PALETTE_STORAGE_KEY = "cloudkavach_palette_v5";
 
 interface ThemeContextValue {
   palette: PaletteId;
@@ -65,7 +53,7 @@ function resolveInitialPalette(): PaletteId {
   if (saved && PALETTES.some((p) => p.id === saved)) {
     return saved as PaletteId;
   }
-  return "obsidian";
+  return "graphite";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

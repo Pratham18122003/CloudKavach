@@ -18,6 +18,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { CheckStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
+import { CK_EASE, ckStagger } from "../lib/motion";
 import type { FindingDetail, FindingSummary, WorkflowStatus } from "../types/api";
 
 const PAGE_SIZE = 20;
@@ -254,11 +255,11 @@ export function FindingsPage() {
         ))}
       </TabList>
 
-      {/* Elevated Filter Bar */}
+      {/* Filter Bar */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        transition={ckStagger(0)}
         className="ck-panel rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
       >
         <div className="sm:col-span-2">
@@ -330,9 +331,9 @@ export function FindingsPage() {
 
       {/* Findings Table */}
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+        transition={ckStagger(1)}
         className="ck-panel rounded-[14px] overflow-hidden"
       >
         <Table
@@ -383,9 +384,9 @@ export function FindingsPage() {
         ) : (
           selectedDetail && (
             <motion.div
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: CK_EASE }}
               className="space-y-5"
             >
               <div className="space-y-2">

@@ -9,8 +9,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -29,21 +27,22 @@ import { api, ApiError } from "../api/client";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { ScanStatusBadge } from "../components/Badges";
 import { ScoreRing } from "../components/ScoreRing";
+import { CK_EASE, ckStagger } from "../lib/motion";
 import type { DashboardSummary, ScanRecord } from "../types/api";
 
 const SEVERITY_COLORS: Record<string, string> = {
-  Critical: "#ef4444",
-  High: "#f97316",
+  Critical: "#e5484d",
+  High: "#d97706",
   Medium: "#f59e0b",
   Low: "#38bdf8",
-  Informational: "#94a3b8",
+  Informational: "#85858b",
 };
 
 const OUTCOME_COLORS: Record<string, string> = {
-  FAIL: "#ef4444",
-  PASS: "#10b981",
-  MANUAL: "#f59e0b",
-  MUTED: "#64748b",
+  FAIL: "#e5484d",
+  PASS: "#4cc38a",
+  MANUAL: "#d97706",
+  MUTED: "#85858b",
 };
 
 type ChartView = "services" | "severity" | "trend";
@@ -97,7 +96,7 @@ export function DashboardPage() {
     return (
       <div className="space-y-6">
         <Skeleton width={260} height={36} />
-        <Skeleton width="100%" height={190} />
+        <Skeleton width="100%" height={180} />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Skeleton width="100%" height={340} />
@@ -109,7 +108,7 @@ export function DashboardPage() {
   }
 
   const totalFailedInChart = (summary?.severity_breakdown ?? []).reduce((sum, b) => sum + b.count, 0);
-  const nonZeroOutcomes = (summary?.status_breakdown ?? []).filter((b) => b.count > 0);
+  const totalOutcomes = (summary?.status_breakdown ?? []).reduce((sum, b) => sum + b.count, 0);
   const activeChartData =
     chartView === "services" ? summary?.service_breakdown ?? [] : summary?.severity_breakdown ?? [];
 
@@ -176,7 +175,7 @@ export function DashboardPage() {
     {
       key: "created_at",
       header: "Created",
-      width: proportional(1, { minWidth: 140 }),
+      width: proportional(1, { minWidth: 120 }),
       renderCell: (scan: ScanRecord) => (
         <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
           {new Date(scan.created_at).toLocaleString()}
@@ -186,7 +185,7 @@ export function DashboardPage() {
     {
       key: "actions",
       header: "Actions",
-      width: pixel(360),
+      width: pixel(280),
       align: "end" as const,
       renderCell: (scan: ScanRecord) => (
         <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
@@ -230,10 +229,10 @@ export function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <Heading level={1} weight="medium">
-            CloudKavach Posture
+            Posture overview
           </Heading>
           <Text size="sm" color="secondary">
-            Interactive telemetry from your latest completed Prowler JSON-OCSF scan
+            Weighted telemetry from your latest completed Prowler JSON-OCSF scan
           </Text>
         </div>
 
@@ -278,19 +277,19 @@ export function DashboardPage() {
 
       {error && <Banner status="error" title={error} />}
 
-      {/* Hero Posture Instrument + KPI Stack */}
+      {/* Hero Posture Dial + Stat Trio */}
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="ck-panel ck-hero-beam rounded-[16px] p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6"
+        transition={ckStagger(0)}
+        className="ck-panel rounded-[16px] p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-6 min-w-0 flex-1">
           <ScoreRing score={summary?.security_score ?? null} size={152} />
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center rounded-[6px] border border-[var(--color-border-emphasized)] bg-[var(--color-accent-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-text-accent)]">
+              <span className="font-mono text-xs text-[var(--color-text-secondary)]">
                 CloudKavach weighted model
               </span>
               {summary?.latest_scan && <ScanStatusBadge value={summary.latest_scan.status} />}
@@ -305,7 +304,7 @@ export function DashboardPage() {
               <Text size="sm" color="secondary" display="block">
                 {summary?.security_score === null
                   ? "Score displays N/A until weighted checks (Critical 10, High 6, Medium 3, Low 1) are evaluated. Informational, manual, and muted results are excluded."
-                  : `Passed weight ${summary?.latest_scan?.passed_weight ?? 0} vs Failed weight ${summary?.latest_scan?.failed_weight ?? 0} · Info, manual, and muted findings excluded.`}
+                  : `Passed weight ${summary?.latest_scan?.passed_weight ?? 0} vs Failed weight ${summary?.latest_scan?.failed_weight ?? 0} · Info, manual, and muted results excluded.`}
               </Text>
             </div>
 
@@ -317,7 +316,7 @@ export function DashboardPage() {
                     {totalFailedInChart} non-muted failures
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-[var(--color-track)] overflow-hidden flex">
+                <div className="h-2 w-full rounded-full bg-[var(--color-track)] overflow-hidden flex">
                   {(summary?.severity_breakdown ?? []).map((sev) => {
                     if (sev.count === 0) return null;
                     const widthPct = (sev.count / totalFailedInChart) * 100;
@@ -326,10 +325,10 @@ export function DashboardPage() {
                         key={sev.name}
                         initial={{ width: 0 }}
                         animate={{ width: `${widthPct}%` }}
-                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: 0.6, ease: CK_EASE }}
                         title={`${sev.name}: ${sev.count}`}
                         style={{
-                          backgroundColor: SEVERITY_COLORS[sev.name] ?? "#94a3b8",
+                          backgroundColor: SEVERITY_COLORS[sev.name] ?? "#85858b",
                         }}
                       />
                     );
@@ -340,29 +339,28 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Interactive KPI Cards */}
-        <div className="grid grid-cols-3 gap-3 xl:w-[390px] shrink-0">
+        {/* Stat Cards */}
+        <div className="grid grid-cols-3 gap-3 xl:w-[380px] shrink-0">
           <motion.button
             type="button"
-            whileHover={{ y: -3 }}
-            whileTap={{ scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            whileTap={{ scale: 0.985 }}
+            transition={{ duration: 0.14, ease: CK_EASE }}
             onClick={() => navigate("/findings?status_code=FAIL")}
             className="ck-panel ck-panel-interactive rounded-[12px] p-4 text-left cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Failed</span>
-              <AlertTriangle size={15} strokeWidth={1.6} className="text-red-400" aria-hidden="true" />
+              <AlertTriangle size={16} strokeWidth={1.5} className="text-[var(--color-text-error)]" aria-hidden="true" />
             </div>
-            <div className="mt-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={summary?.failed_findings ?? 0} />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums text-[var(--color-text-secondary)]">
+            <div className="mt-2 flex items-center justify-between text-xs tabular-nums text-[var(--color-text-secondary)]">
               <span>of {summary?.total_findings ?? 0}</span>
               <ArrowUpRight
-                size={13}
-                strokeWidth={1.6}
-                className="text-[var(--color-accent)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                size={14}
+                strokeWidth={1.5}
+                className="text-[var(--color-icon-secondary)] group-hover:text-[var(--color-text-primary)] transition-colors"
                 aria-hidden="true"
               />
             </div>
@@ -370,61 +368,51 @@ export function DashboardPage() {
 
           <motion.button
             type="button"
-            whileHover={{ y: -3 }}
-            whileTap={{ scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            whileTap={{ scale: 0.985 }}
+            transition={{ duration: 0.14, ease: CK_EASE }}
             onClick={() => navigate("/accounts")}
             className="ck-panel ck-panel-interactive rounded-[12px] p-4 text-left cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Accounts</span>
-              <Cloud size={15} strokeWidth={1.6} className="text-[var(--color-accent)]" aria-hidden="true" />
+              <Cloud size={16} strokeWidth={1.5} className="text-[var(--color-icon-secondary)]" aria-hidden="true" />
             </div>
-            <div className="mt-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={summary?.total_accounts ?? 0} />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--color-text-secondary)]">
+            <div className="mt-2 flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Read-only</span>
               <ArrowUpRight
-                size={13}
-                strokeWidth={1.6}
-                className="text-[var(--color-accent)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                size={14}
+                strokeWidth={1.5}
+                className="text-[var(--color-icon-secondary)] group-hover:text-[var(--color-text-primary)] transition-colors"
                 aria-hidden="true"
               />
             </div>
           </motion.button>
 
-          <motion.div
-            whileHover={{ y: -3 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="ck-panel ck-panel-interactive rounded-[12px] p-4"
-          >
+          <div className="ck-panel rounded-[12px] p-4">
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Scans</span>
-              <Activity
-                size={15}
-                strokeWidth={1.6}
-                className="text-[var(--ck-accent-2,var(--color-accent))]"
-                aria-hidden="true"
-              />
+              <Activity size={16} strokeWidth={1.5} className="text-[var(--color-icon-secondary)]" aria-hidden="true" />
             </div>
-            <div className="mt-2.5 text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={summary?.total_scans ?? 0} />
             </div>
-            <div className="mt-1.5 text-[11px] text-[var(--color-text-secondary)] truncate capitalize">
+            <div className="mt-2 text-xs text-[var(--color-text-secondary)] truncate capitalize">
               {summary?.latest_scan ? summary.latest_scan.status : "None"}
             </div>
-          </motion.div>
+          </div>
         </div>
       </motion.section>
 
-      {/* Primary Telemetry Row: 2/3 Interactive Bar/Trend Chart + 1/3 Outcomes Donut */}
+      {/* Primary Telemetry Row: 2/3 Main Chart + 1/3 Outcomes Ranked Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <motion.section
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-2 ck-panel ck-panel-interactive rounded-[14px] p-5"
+          transition={ckStagger(1)}
+          className="lg:col-span-2 ck-panel rounded-[14px] p-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div>
@@ -438,7 +426,7 @@ export function DashboardPage() {
               <Text size="xsm" color="secondary">
                 {chartView === "trend"
                   ? "Completed audit score trajectory across recent scans"
-                  : "Click any bar to inspect filtered findings"}
+                  : "Click any bar to inspect matching findings"}
               </Text>
             </div>
 
@@ -461,22 +449,22 @@ export function DashboardPage() {
                   <AreaChart data={trendData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                     <defs>
                       <linearGradient id="ckTrendArea" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={accentColor} stopOpacity={0.35} />
-                        <stop offset="100%" stopColor={accentColor} stopOpacity={0.02} />
+                        <stop offset="0%" stopColor={accentColor} stopOpacity={0.22} />
+                        <stop offset="100%" stopColor={accentColor} stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
                     <XAxis
                       dataKey="id"
                       stroke={axisTickColor}
-                      tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "JetBrains Mono" }}
+                      tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
                       stroke={axisTickColor}
-                      tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "JetBrains Mono" }}
+                      tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -484,7 +472,7 @@ export function DashboardPage() {
                       contentStyle={{
                         backgroundColor: tooltipBg,
                         borderColor: tooltipBorder,
-                        borderRadius: "10px",
+                        borderRadius: "8px",
                         color: tooltipText,
                         fontSize: "12px",
                       }}
@@ -493,9 +481,9 @@ export function DashboardPage() {
                       type="monotone"
                       dataKey="score"
                       stroke={accentColor}
-                      strokeWidth={2.4}
+                      strokeWidth={2}
                       fill="url(#ckTrendArea)"
-                      animationDuration={750}
+                      animationDuration={650}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -509,42 +497,36 @@ export function DashboardPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={activeChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="ckBarAccentGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--color-accent)" />
-                      <stop offset="100%" stopColor="var(--ck-accent-2, var(--color-accent))" />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
                   <XAxis
                     dataKey="name"
                     stroke={axisTickColor}
-                    tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "JetBrains Mono" }}
+                    tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     allowDecimals={false}
                     stroke={axisTickColor}
-                    tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "JetBrains Mono" }}
+                    tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: "var(--color-accent-muted)" }}
+                    cursor={{ fill: "var(--color-overlay-hover)" }}
                     contentStyle={{
                       backgroundColor: tooltipBg,
                       borderColor: tooltipBorder,
-                      borderRadius: "10px",
+                      borderRadius: "8px",
                       color: tooltipText,
                       fontSize: "12px",
                     }}
                   />
                   <Bar
                     dataKey="count"
-                    maxBarSize={64}
-                    radius={[8, 8, 0, 0]}
-                    animationDuration={650}
+                    maxBarSize={56}
+                    radius={[6, 6, 0, 0]}
+                    animationDuration={550}
                     className="cursor-pointer"
                     onClick={(entry) => {
                       if (!entry?.name) return;
@@ -558,7 +540,7 @@ export function DashboardPage() {
                         fill={
                           chartView === "severity"
                             ? SEVERITY_COLORS[entry.name] ?? accentColor
-                            : "url(#ckBarAccentGrad)"
+                            : accentColor
                         }
                       />
                     ))}
@@ -573,103 +555,77 @@ export function DashboardPage() {
           )}
         </motion.section>
 
-        {/* Check Outcomes Donut + Clickable Breakdown (1/3 width) */}
+        {/* Ranked Check Outcomes List (compact, bars proportional to total) */}
         <motion.section
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-          className="ck-panel ck-panel-interactive rounded-[14px] p-5 flex flex-col justify-between gap-4"
+          transition={ckStagger(2)}
+          className="ck-panel rounded-[14px] p-5 flex flex-col justify-between gap-4"
         >
-          <div>
-            <Heading level={2} weight="medium">
-              Check outcomes mix
-            </Heading>
-            <Text size="xsm" color="secondary">
-              Click any slice or row to drill into findings
-            </Text>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <Heading level={2} weight="medium">
+                Check outcomes
+              </Heading>
+              <Text size="xsm" color="secondary">
+                Select an outcome to filter findings
+              </Text>
+            </div>
+            <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+              {summary?.total_findings ?? 0} total
+            </span>
           </div>
 
-          {nonZeroOutcomes.length > 0 ? (
-            <div className="h-48 w-full relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={nonZeroOutcomes}
-                    dataKey="count"
-                    nameKey="name"
-                    innerRadius={52}
-                    outerRadius={76}
-                    paddingAngle={4}
-                    animationDuration={750}
-                    className="cursor-pointer"
-                    onClick={(entry) => {
-                      if (entry?.name) {
-                        navigate(`/findings?status_code=${encodeURIComponent(String(entry.name))}`);
-                      }
-                    }}
-                  >
-                    {nonZeroOutcomes.map((entry) => (
-                      <Cell
-                        key={entry.name}
-                        fill={OUTCOME_COLORS[entry.name] ?? "#64748b"}
-                        stroke="transparent"
+          <div className="space-y-3 flex-1 flex flex-col justify-center">
+            {(summary?.status_breakdown ?? []).map((bucket) => {
+              const pct = totalOutcomes > 0 ? Math.round((bucket.count / totalOutcomes) * 100) : 0;
+              const barColor = OUTCOME_COLORS[bucket.name] ?? "#85858b";
+              return (
+                <motion.button
+                  key={bucket.name}
+                  type="button"
+                  whileTap={{ scale: 0.99 }}
+                  transition={{ duration: 0.14, ease: CK_EASE }}
+                  onClick={() => navigate(`/findings?status_code=${bucket.name}`)}
+                  className="w-full rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-3 text-left hover:border-[var(--color-border-emphasized)] transition-colors cursor-pointer space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-2 font-medium text-[var(--color-text-primary)]">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                        aria-hidden="true"
                       />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: tooltipBg,
-                      borderColor: tooltipBorder,
-                      borderRadius: "10px",
-                      color: tooltipText,
-                      fontSize: "12px",
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-semibold tabular-nums text-[var(--color-text-primary)]">
-                  {summary?.total_findings ?? 0}
-                </span>
-                <span className="text-[11px] text-[var(--color-text-secondary)]">Checks</span>
-              </div>
-            </div>
-          ) : (
-            <div className="h-48 flex items-center justify-center text-xs text-[var(--color-text-secondary)]">
-              Run a scan to inspect outcome ratios.
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-2">
-            {(summary?.status_breakdown ?? []).map((bucket) => (
-              <button
-                key={bucket.name}
-                type="button"
-                onClick={() => navigate(`/findings?status_code=${bucket.name}`)}
-                className="flex items-center justify-between rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-1.5 text-xs hover:border-[var(--ck-border-glow)] transition-colors cursor-pointer"
-              >
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-text-primary)]">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: OUTCOME_COLORS[bucket.name] ?? "#64748b" }}
-                    aria-hidden="true"
-                  />
-                  {bucket.name}
-                </span>
-                <span className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-                  {bucket.count}
-                </span>
-              </button>
-            ))}
+                      {bucket.name}
+                    </span>
+                    <span className="font-mono tabular-nums text-[var(--color-text-secondary)]">
+                      <strong className="font-medium text-[var(--color-text-primary)]">
+                        {bucket.count}
+                      </strong>{" "}
+                      ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--color-track)] overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.55, ease: CK_EASE }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                  </div>
+                </motion.button>
+              );
+            })}
           </div>
         </motion.section>
       </div>
 
       {/* Recent Scans Table */}
       <motion.section
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        transition={ckStagger(3)}
         className="ck-panel rounded-[14px] overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight, Lock } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -11,30 +11,38 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ApiError } from "../api/client";
 import { KavachLogo } from "../components/KavachLogo";
+import { ScoreRing } from "../components/ScoreRing";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { useAuth } from "../context/AuthContext";
+import { CK_EASE } from "../lib/motion";
 
-const PIPELINE_STEPS = [
+const SAMPLE_CHECKS = [
   {
-    step: "01",
-    title: "Read-only STS validation",
-    detail: "CLI profile or IAM Role ARN with external ID",
+    id: "s3_bucket_level_public_access_block",
+    service: "s3",
+    severity: "Critical",
+    status: "FAIL",
+    color: "#e5484d",
   },
   {
-    step: "02",
-    title: "Isolated scan worker",
-    detail: "Single-active-scan lock & fixed binary args",
+    id: "sqs_queue_https_only_policy",
+    service: "sqs",
+    severity: "High",
+    status: "FAIL",
+    color: "#d97706",
   },
   {
-    step: "03",
-    title: "Prowler JSON-OCSF",
-    detail: "Weighted posture score, diff & reports",
+    id: "iam_root_hardware_mfa_enabled",
+    service: "iam",
+    severity: "Critical",
+    status: "PASS",
+    color: "#4cc38a",
   },
 ];
 
 const SCORE_WEIGHTS = [
-  { label: "Critical", weight: "10", color: "#ef4444" },
-  { label: "High", weight: "6", color: "#f97316" },
+  { label: "Critical", weight: "10", color: "#e5484d" },
+  { label: "High", weight: "6", color: "#d97706" },
   { label: "Medium", weight: "3", color: "#f59e0b" },
   { label: "Low", weight: "1", color: "#38bdf8" },
 ];
@@ -66,121 +74,118 @@ export function LoginPage() {
   };
 
   return (
-    <div className="ck-atmosphere min-h-screen flex items-center justify-center px-4 py-10 sm:px-8">
-      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-        {/* Left: Brand & Telemetry Showcase */}
-        <motion.div
-          initial={{ opacity: 0, x: -16 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-7 space-y-6"
-        >
-          <div className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-accent-muted)] px-3 py-1 text-xs font-medium text-[var(--color-text-accent)]">
-            <StatusDot variant="success" isPulsing label="Read-only AWS posture console" />
-            <span>Built on Prowler JSON-OCSF · Zero AWS Writes</span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="relative shrink-0">
-              <div
-                className="absolute -inset-2 rounded-full border border-dashed border-[var(--color-accent)]/40 animate-ck-reticle pointer-events-none"
-                aria-hidden="true"
-              />
-              <KavachLogo size={54} />
-            </div>
-            <div>
-              <Heading level={1} type="display-1" weight="medium">
+    <div className="ck-shell min-h-screen flex items-center justify-center px-4 py-10 sm:px-8">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.36, ease: CK_EASE }}
+        className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+      >
+        {/* Left: Product Context & Live Posture Preview */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <KavachLogo size={32} />
+              <span className="text-lg font-medium tracking-tight text-[var(--color-text-primary)]">
                 CloudKavach
-              </Heading>
-              <Text type="large" color="secondary" display="block">
-                Intelligent AWS security auditing, drift comparison, and weighted posture armor.
-              </Text>
+              </span>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {PIPELINE_STEPS.map((item, idx) => (
-              <motion.div
-                key={item.step}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -2 }}
-                transition={{ delay: 0.1 + idx * 0.07, duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                className="ck-panel ck-panel-interactive rounded-[12px] p-4 space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-medium tabular-nums text-[var(--color-accent)]">
-                    {item.step}
-                  </span>
-                  <CheckCircle2
-                    size={15}
-                    strokeWidth={1.6}
-                    className="text-[var(--ck-accent-2,var(--color-accent))]"
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="text-sm font-medium text-[var(--color-text-primary)]">
-                  {item.title}
-                </div>
-                <div className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
-                  {item.detail}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Weighted Score Spec Strip */}
-          <div className="ck-panel rounded-[12px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-              CloudKavach weighted model
-            </span>
-            <div className="flex flex-wrap items-center gap-4">
-              {SCORE_WEIGHTS.map((item) => (
-                <div key={item.label} className="inline-flex items-center gap-1.5 text-xs">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[var(--color-text-secondary)]">{item.label}</span>
-                  <span className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-                    ×{item.weight}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Text size="xsm" color="secondary" display="block">
-              Select workspace palette
-            </Text>
             <ThemeSwitcher variant="pills" />
           </div>
-        </motion.div>
 
-        {/* Right: Elevated Auth Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-5 ck-panel ck-hero-beam rounded-[16px] p-6 sm:p-8 space-y-5"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck size={20} strokeWidth={1.6} className="text-[var(--color-accent)]" aria-hidden="true" />
-              <div>
-                <Heading level={2} weight="medium">
-                  {mode === "login" ? "Sign in to CloudKavach" : "Create analyst account"}
-                </Heading>
-                <Text size="xsm" color="secondary">
-                  {mode === "login"
-                    ? "Access scoped AWS accounts and audit telemetry"
-                    : "Register a scoped analyst workspace"}
-                </Text>
+          <div className="space-y-2 max-w-xl">
+            <Heading level={1} type="display-1" weight="medium">
+              Read-only AWS security auditing on Prowler JSON-OCSF
+            </Heading>
+            <Text type="large" color="secondary" display="block">
+              Validate IAM role targets, queue isolated Prowler scans, track finding lifecycle across audits, and export CSV or PDF reports.
+            </Text>
+          </div>
+
+          {/* Real Product Instrument Preview */}
+          <div className="ck-panel rounded-[14px] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+              <div className="inline-flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+                <StatusDot variant="success" label="Read-only AWS STS" />
+                <span>Sample posture readout</span>
+              </div>
+              <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+                prowler-ocsf · exit 0 / 3
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+              <ScoreRing score={84.6} size={136} />
+
+              <div className="flex-1 min-w-0 space-y-2">
+                {SAMPLE_CHECKS.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-mono text-xs text-[var(--color-text-primary)] truncate">
+                        {item.id}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs tabular-nums">
+                      <span className="text-[var(--color-text-secondary)]">{item.service}</span>
+                      <span className="text-[var(--color-text-primary)] font-medium">
+                        {item.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-            <Lock size={16} strokeWidth={1.5} className="text-[var(--color-icon-secondary)] shrink-0" aria-hidden="true" />
+
+            <div className="pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="text-[var(--color-text-secondary)]">
+                Custom weighted formula: passed / (passed + failed)
+              </span>
+              <div className="flex flex-wrap items-center gap-4">
+                {SCORE_WEIGHTS.map((item) => (
+                  <span key={item.label} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-[var(--color-text-secondary)]">{item.label}</span>
+                    <span className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
+                      {item.weight}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Auth Panel */}
+        <div className="lg:col-span-5 ck-panel rounded-[16px] p-6 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Heading level={2} weight="medium">
+                {mode === "login" ? "Sign in" : "Create account"}
+              </Heading>
+              <Text size="xsm" color="secondary">
+                {mode === "login"
+                  ? "Access your AWS accounts and scan history"
+                  : "Register a scoped analyst workspace"}
+              </Text>
+            </div>
+            <Lock
+              size={16}
+              strokeWidth={1.5}
+              className="text-[var(--color-icon-secondary)] shrink-0"
+              aria-hidden="true"
+            />
           </div>
 
           <SegmentedControl
@@ -199,15 +204,25 @@ export function LoginPage() {
           {error && <Banner status="error" title={error} />}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "register" && (
-              <TextInput
-                label="Full name"
-                placeholder="Alex Morgan"
-                isRequired
-                value={fullName}
-                onChange={setFullName}
-              />
-            )}
+            <AnimatePresence initial={false}>
+              {mode === "register" && (
+                <motion.div
+                  key="full-name-field"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: CK_EASE }}
+                >
+                  <TextInput
+                    label="Full name"
+                    placeholder="Alex Morgan"
+                    isRequired
+                    value={fullName}
+                    onChange={setFullName}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <TextInput
               type="email"
@@ -249,11 +264,11 @@ export function LoginPage() {
                   ? "Sign in"
                   : "Create account"
               }
-              endContent={<ArrowRight size={16} strokeWidth={1.6} aria-hidden="true" />}
+              endContent={<ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />}
             />
           </form>
-        </motion.div>
-      </div>
+        </div>
+      </motion.div>
     </div>
   );
 }

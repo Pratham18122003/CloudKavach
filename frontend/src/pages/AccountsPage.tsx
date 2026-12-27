@@ -12,6 +12,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { ScanStatusBadge, SeverityBadge } from "../components/Badges";
+import { CK_EASE, ckStagger } from "../lib/motion";
 import type { AWSAccount, CustomCheckInfo, ScanRecord } from "../types/api";
 
 export function AccountsPage() {
@@ -135,8 +136,8 @@ export function AccountsPage() {
           </Text>
         </div>
 
-        <span className="inline-flex items-center gap-2 self-start rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-accent-muted)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-accent)]">
-          <StatusDot variant="success" isPulsing label="Zero stored AWS keys" />
+        <span className="inline-flex items-center gap-2 self-start rounded-[6px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-1 text-xs text-[var(--color-text-secondary)]">
+          <StatusDot variant="success" label="Zero stored AWS keys" />
           <span>Read-only STS · Zero stored keys</span>
         </span>
       </div>
@@ -146,10 +147,10 @@ export function AccountsPage() {
 
       {/* Add Account Form */}
       <motion.section
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="ck-panel ck-hero-beam rounded-[14px] p-5 sm:p-6"
+        transition={ckStagger(0)}
+        className="ck-panel rounded-[14px] p-5 sm:p-6"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -229,9 +230,9 @@ export function AccountsPage() {
 
       {/* Configured Accounts */}
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+        transition={ckStagger(1)}
         className="ck-panel rounded-[14px] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -316,9 +317,9 @@ export function AccountsPage() {
       {/* Custom Prowler Checks */}
       {customChecks.length > 0 && (
         <motion.section
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+          transition={ckStagger(2)}
           className="ck-panel rounded-[14px] overflow-hidden"
         >
           <div className="px-5 py-4 border-b border-[var(--color-border)]">
@@ -333,11 +334,10 @@ export function AccountsPage() {
             {customChecks.map((chk, idx) => (
               <motion.div
                 key={chk.check_id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -2 }}
-                transition={{ delay: 0.14 + idx * 0.05, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 space-y-2 hover:border-[var(--ck-border-glow)] transition-colors"
+                transition={{ delay: 0.06 + idx * 0.04, duration: 0.24, ease: CK_EASE }}
+                className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 space-y-2 hover:border-[var(--color-border-emphasized)] transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-[6px] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2 py-0.5 font-mono text-[11px] uppercase text-[var(--color-text-secondary)]">

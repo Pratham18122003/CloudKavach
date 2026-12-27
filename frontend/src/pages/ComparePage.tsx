@@ -14,6 +14,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { ScanStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
+import { CK_EASE, ckStagger } from "../lib/motion";
 import type { ComparisonFindingItem, ScanComparisonResponse, ScanRecord } from "../types/api";
 
 type BucketTab = "new" | "fixed" | "still_open";
@@ -170,7 +171,7 @@ export function ComparePage() {
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        transition={ckStagger(0)}
         className="ck-panel rounded-[14px] p-4 grid grid-cols-1 md:grid-cols-2 gap-4"
       >
         <Selector
@@ -240,7 +241,7 @@ export function ComparePage() {
                   label: "New failures",
                   count: comparison.counts.new,
                   icon: Flame,
-                  iconCls: "text-red-400",
+                  iconCls: "text-[var(--color-text-error)]",
                   hint: "Introduced since baseline",
                 },
                 {
@@ -248,7 +249,7 @@ export function ComparePage() {
                   label: "Fixed",
                   count: comparison.counts.fixed,
                   icon: CheckCircle2,
-                  iconCls: "text-emerald-400",
+                  iconCls: "text-[var(--color-text-success)]",
                   hint: comparison.is_partial_or_failed
                     ? "Blocked on failed or partial scan"
                     : "Passed in target scan",
@@ -258,7 +259,7 @@ export function ComparePage() {
                   label: "Still open",
                   count: comparison.counts.still_open,
                   icon: ShieldCheck,
-                  iconCls: "text-amber-400",
+                  iconCls: "text-[var(--color-text-warning)]",
                   hint: "Unresolved since baseline",
                 },
               ] as const
@@ -269,33 +270,40 @@ export function ComparePage() {
                 <motion.button
                   key={card.key}
                   type="button"
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  whileHover={{ y: -3 }}
-                  whileTap={{ scale: 0.99 }}
-                  transition={{ delay: idx * 0.05, duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  whileTap={{ scale: 0.985 }}
+                  transition={ckStagger(idx)}
                   onClick={() => setActiveTab(card.key)}
                   className={`relative ck-panel ck-panel-interactive rounded-[14px] p-5 text-left cursor-pointer ${
-                    active ? "ck-hero-beam border-[var(--ck-border-glow)]" : ""
+                    active ? "border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)]" : ""
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="compare-bucket-indicator"
+                      transition={{ duration: 0.22, ease: CK_EASE }}
+                      className="absolute inset-x-4 top-0 h-[2px] rounded-full bg-[var(--color-accent)]"
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
                     <span>{card.label}</span>
-                    <Icon size={16} strokeWidth={1.6} className={card.iconCls} aria-hidden="true" />
+                    <Icon size={16} strokeWidth={1.5} className={card.iconCls} aria-hidden="true" />
                   </div>
-                  <div className="mt-2.5 text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+                  <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
                     <AnimatedNumber value={card.count} />
                   </div>
-                  <div className="mt-1 text-xs text-[var(--color-text-secondary)]">{card.hint}</div>
+                  <div className="mt-2 text-xs text-[var(--color-text-secondary)]">{card.hint}</div>
                 </motion.button>
               );
             })}
           </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            transition={ckStagger(3)}
             className="ck-panel rounded-[14px] overflow-hidden"
           >
             <div className="px-5 pt-3 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

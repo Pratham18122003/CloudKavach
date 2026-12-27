@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { animate } from "framer-motion";
+import { CK_EASE } from "../lib/motion";
 
 interface AnimatedNumberProps {
   value: number;
@@ -14,12 +15,15 @@ export function AnimatedNumber({
   suffix = "",
   prefix = "",
 }: AnimatedNumberProps) {
-  const [display, setDisplay] = useState(value);
+  const prevRef = useRef<number>(0);
+  const [display, setDisplay] = useState<number>(value);
 
   useEffect(() => {
-    const controls = animate(0, value, {
-      duration: 0.7,
-      ease: [0.22, 1, 0.36, 1],
+    const start = prevRef.current;
+    prevRef.current = value;
+    const controls = animate(start, value, {
+      duration: 0.55,
+      ease: CK_EASE,
       onUpdate: (latest) => setDisplay(latest),
     });
     return () => controls.stop();

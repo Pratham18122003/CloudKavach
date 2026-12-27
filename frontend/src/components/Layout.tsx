@@ -11,6 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { useAuth } from "../context/AuthContext";
+import { CK_EASE } from "../lib/motion";
 import { KavachLogo } from "./KavachLogo";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
@@ -68,7 +69,7 @@ export function Layout() {
   };
 
   return (
-    <div className="ck-atmosphere min-h-screen">
+    <div className="ck-shell min-h-screen">
       <AppShell
         height="fill"
         variant="elevated"
@@ -81,7 +82,7 @@ export function Layout() {
                 heading="CloudKavach"
                 headingHref="/"
                 as={RouterAnchor}
-                logo={<KavachLogo size={28} />}
+                logo={<KavachLogo size={26} />}
               />
             }
             startContent={
@@ -92,8 +93,8 @@ export function Layout() {
                 <Text size="sm" weight="medium" color="primary">
                   {currentNav.label}
                 </Text>
-                <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-2.5 py-0.5 text-xs text-[var(--color-text-secondary)]">
-                  <StatusDot variant="success" isPulsing label="Read-only guard active" />
+                <span className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-2.5 py-0.5 text-xs text-[var(--color-text-secondary)]">
+                  <StatusDot variant="success" label="Read-only guard active" />
                   <span>Read-only guard</span>
                 </span>
               </div>
@@ -109,10 +110,10 @@ export function Layout() {
                     <TextInput
                       type="search"
                       size="sm"
-                      label="Quick search findings"
+                      label="Search findings"
                       isLabelHidden
                       startIcon="search"
-                      placeholder="Search findings"
+                      placeholder="Search"
                       value={quickQuery}
                       onChange={setQuickQuery}
                       hasClear
@@ -142,21 +143,14 @@ export function Layout() {
             footer={
               <div className="flex flex-col gap-3 pt-3 border-t border-[var(--color-border)]">
                 <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-2.5 flex items-center gap-2.5">
-                  <div
-                    className="h-8 w-8 rounded-[8px] flex items-center justify-center text-xs font-semibold shrink-0"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, var(--color-accent), var(--ck-accent-2, var(--color-accent)))",
-                      color: "var(--color-on-accent)",
-                    }}
-                  >
+                  <div className="h-8 w-8 rounded-[6px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)] flex items-center justify-center font-mono text-xs font-medium text-[var(--color-text-primary)] shrink-0">
                     {initials}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium text-[var(--color-text-primary)] truncate">
                       {user?.full_name || "Security analyst"}
                     </div>
-                    <div className="text-[11px] text-[var(--color-text-secondary)] truncate">
+                    <div className="text-xs text-[var(--color-text-secondary)] truncate">
                       {user?.email}
                     </div>
                   </div>
@@ -218,10 +212,10 @@ export function Layout() {
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0, y: 10, scale: 0.995 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.995 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.22, ease: CK_EASE }}
             >
               <Outlet />
             </motion.div>
