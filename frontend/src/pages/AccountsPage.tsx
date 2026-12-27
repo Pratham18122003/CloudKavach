@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -12,8 +11,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { ScanStatusBadge, SeverityBadge } from "../components/Badges";
-import { CK_EASE, ckStagger } from "../lib/motion";
 import type { AWSAccount, CustomCheckInfo, ScanRecord } from "../types/api";
+
+const ROLE_ARN_PATTERN = /^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/;
 
 export function AccountsPage() {
   const [accounts, setAccounts] = useState<AWSAccount[]>([]);
@@ -146,12 +146,7 @@ export function AccountsPage() {
       {error && <Banner status="error" title={error} />}
 
       {/* Add Account Form */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(0)}
-        className="ck-panel rounded-[14px] p-5 sm:p-6"
-      >
+      <section className="ck-panel rounded-[14px] p-5 sm:p-6">
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <Heading level={2} weight="medium">
@@ -188,13 +183,20 @@ export function AccountsPage() {
 
             {authType === "role_arn" ? (
               <>
-                <TextInput
-                  label="IAM role ARN (read-only)"
-                  placeholder="arn:aws:iam::123456789012:role/CloudKavachReadOnly"
-                  isRequired
-                  value={roleArn}
-                  onChange={setRoleArn}
-                />
+                <div className="space-y-1">
+                  <TextInput
+                    label="IAM role ARN (read-only)"
+                    placeholder="arn:aws:iam::123456789012:role/CloudKavachReadOnly"
+                    isRequired
+                    value={roleArn}
+                    onChange={setRoleArn}
+                  />
+                  {roleArn.trim().length > 0 && !ROLE_ARN_PATTERN.test(roleArn.trim()) && (
+                    <div className="text-xs text-[var(--color-text-error)]">
+                      Expected IAM Role ARN format: arn:aws:iam::123456789012:role/RoleName
+                    </div>
+                  )}
+                </div>
                 <TextInput
                   label="External ID"
                   isOptional
@@ -226,15 +228,10 @@ export function AccountsPage() {
             />
           </div>
         </form>
-      </motion.section>
+      </section>
 
       {/* Configured Accounts */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(1)}
-        className="ck-panel rounded-[14px] overflow-hidden"
-      >
+      <section className="ck-panel rounded-[14px] overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <Heading level={2} weight="medium">
@@ -281,6 +278,11 @@ export function AccountsPage() {
                       region: {acc.default_region}
                       {acc.aws_account_id ? ` · account: ${acc.aws_account_id}` : ""}
                     </div>
+                    <div className="text-xs tabular-nums text-[var(--color-text-secondary)]">
+                      {acc.last_validated_at
+                        ? `STS verified: ${new Date(acc.last_validated_at).toLocaleString()}`
+                        : "STS not yet validated"}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -312,16 +314,11 @@ export function AccountsPage() {
             })}
           </div>
         )}
-      </motion.section>
+      </section>
 
       {/* Custom Prowler Checks */}
       {customChecks.length > 0 && (
-        <motion.section
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={ckStagger(2)}
-          className="ck-panel rounded-[14px] overflow-hidden"
-        >
+        <section className="ck-panel rounded-[14px] overflow-hidden">
           <div className="px-5 py-4 border-b border-[var(--color-border)]">
             <Heading level={2} weight="medium">
               CloudKavach custom Prowler checks ({customChecks.length})
@@ -331,12 +328,9 @@ export function AccountsPage() {
             </Text>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5">
-            {customChecks.map((chk, idx) => (
-              <motion.div
+            {customChecks.map((chk) => (
+              <div
                 key={chk.check_id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.06 + idx * 0.04, duration: 0.24, ease: CK_EASE }}
                 className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 space-y-2 hover:border-[var(--color-border-emphasized)] transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -352,10 +346,10 @@ export function AccountsPage() {
                 <Text size="xsm" color="secondary" display="block">
                   {chk.description}
                 </Text>
-              </motion.div>
+              </div>
             ))}
           </div>
-        </motion.section>
+        </section>
       )}
     </div>
   );

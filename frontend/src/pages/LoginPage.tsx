@@ -163,12 +163,7 @@ export function LoginPage() {
 
   return (
     <div className="ck-shell min-h-screen flex items-center justify-center px-4 py-10 sm:px-8">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, ease: CK_EASE }}
-        className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
-      >
+      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* Left: Product Context & Interactive Sample Instrument */}
         <div className="lg:col-span-7 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -377,7 +372,7 @@ export function LoginPage() {
             />
           </form>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

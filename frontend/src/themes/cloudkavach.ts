@@ -34,13 +34,13 @@ export const cloudkavachTheme = defineTheme({
     "--color-background-muted": ["#eceef2", "#222429"],
     "--color-background-inverted": ["#141518", "#ededed"],
 
-    // Three disciplined text & icon roles
+    // Three disciplined text & icon roles (WCAG AA >= 4.5:1 on surfaces)
     "--color-text-primary": ["#171717", "#ededef"],
-    "--color-text-secondary": ["#525252", "#9fa3ad"],
-    "--color-text-disabled": ["#737373", "#737782"],
+    "--color-text-secondary": ["#4b5058", "#a7acb6"],
+    "--color-text-disabled": ["#5c616d", "#8d92a0"],
     "--color-icon-primary": ["#171717", "#ededef"],
-    "--color-icon-secondary": ["#525252", "#888c96"],
-    "--color-icon-disabled": ["#737373", "#676b75"],
+    "--color-icon-secondary": ["#4b5058", "#9499a6"],
+    "--color-icon-disabled": ["#5c616d", "#7b808d"],
 
     // 8% hairlines and crisp control boundaries
     "--color-border": ["rgba(23, 23, 23, 0.08)", "rgba(237, 237, 239, 0.08)"],

@@ -14,7 +14,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { ScanStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
-import { CK_EASE, ckStagger } from "../lib/motion";
+import { CK_EASE } from "../lib/motion";
 import type { ComparisonFindingItem, ScanComparisonResponse, ScanRecord } from "../types/api";
 
 type BucketTab = "new" | "fixed" | "still_open";
@@ -94,9 +94,23 @@ export function ComparePage() {
 
   const diffColumns = [
     {
+      key: "diff_state",
+      header: "Diff",
+      width: pixel(102),
+      renderCell: () => {
+        const badgeCfg =
+          activeTab === "new"
+            ? { variant: "error" as const, label: "New" }
+            : activeTab === "fixed"
+            ? { variant: "success" as const, label: "Fixed" }
+            : { variant: "warning" as const, label: "Still open" };
+        return <Badge variant={badgeCfg.variant} label={badgeCfg.label} />;
+      },
+    },
+    {
       key: "severity",
       header: "Severity",
-      width: pixel(120),
+      width: pixel(116),
       renderCell: (item: ComparisonFindingItem) => <SeverityBadge value={item.severity} />,
     },
     {
@@ -168,12 +182,7 @@ export function ComparePage() {
       </div>
 
       {/* Scan Selectors */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(0)}
-        className="ck-panel rounded-[14px] p-4 grid grid-cols-1 md:grid-cols-2 gap-4"
-      >
+      <div className="ck-panel rounded-[14px] p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         <Selector
           label="Target scan (newer)"
           isDisabled={loadingScans || scans.length === 0}
@@ -191,22 +200,30 @@ export function ComparePage() {
           }))}
         />
 
-        <Selector
-          label="Baseline scan (older)"
-          isDisabled={loadingScans || candidateBaselines.length === 0}
-          value={baselineScanId || "AUTO"}
-          onChange={(val) => setBaselineScanId(!val || val === "AUTO" ? "" : val)}
-          options={[
-            { value: "AUTO", label: "Auto-select previous completed scan" },
-            ...candidateBaselines.map((s) => ({
-              value: s.id,
-              label: `${s.id.slice(0, 8)} · ${s.status}${
-                s.score !== null ? ` · ${s.score.toFixed(1)}%` : ""
-              } · ${new Date(s.created_at).toLocaleString()}`,
-            })),
-          ]}
-        />
-      </motion.div>
+        <div className="space-y-1.5">
+          <Selector
+            label="Baseline scan (older)"
+            isDisabled={loadingScans || candidateBaselines.length === 0}
+            value={baselineScanId || "AUTO"}
+            onChange={(val) => setBaselineScanId(!val || val === "AUTO" ? "" : val)}
+            options={[
+              { value: "AUTO", label: "Auto-select previous completed scan" },
+              ...candidateBaselines.map((s) => ({
+                value: s.id,
+                label: `${s.id.slice(0, 8)} · ${s.status}${
+                  s.score !== null ? ` · ${s.score.toFixed(1)}%` : ""
+                } · ${new Date(s.created_at).toLocaleString()}`,
+              })),
+            ]}
+          />
+          {!baselineScanId && comparison?.baseline_scan && (
+            <div className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+              Auto-resolved baseline: {comparison.baseline_scan.id.slice(0, 8)} ·{" "}
+              {comparison.baseline_scan.status}
+            </div>
+          )}
+        </div>
+      </div>
 
       {error && <Banner status="error" title={error} />}
 
@@ -263,17 +280,15 @@ export function ComparePage() {
                   hint: "Unresolved since baseline",
                 },
               ] as const
-            ).map((card, idx) => {
+            ).map((card) => {
               const Icon = card.icon;
               const active = activeTab === card.key;
               return (
                 <motion.button
                   key={card.key}
                   type="button"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
                   whileTap={{ scale: 0.985 }}
-                  transition={ckStagger(idx)}
+                  transition={{ duration: 0.14, ease: CK_EASE }}
                   onClick={() => setActiveTab(card.key)}
                   className={`relative ck-panel ck-panel-interactive rounded-[14px] p-5 text-left cursor-pointer ${
                     active ? "border-[var(--color-border-emphasized)] bg-[var(--color-background-surface)]" : ""
@@ -300,12 +315,7 @@ export function ComparePage() {
             })}
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={ckStagger(3)}
-            className="ck-panel rounded-[14px] overflow-hidden"
-          >
+          <div className="ck-panel rounded-[14px] overflow-hidden">
             {/* Proportional Drift Summary Bar */}
             {comparison.counts.new + comparison.counts.fixed + comparison.counts.still_open > 0 && (
               <div className="px-5 pt-4 pb-1 space-y-1.5">
@@ -396,7 +406,7 @@ export function ComparePage() {
                 />
               </motion.div>
             </AnimatePresence>
-          </motion.div>
+          </div>
         </>
       ) : null}
     </div>

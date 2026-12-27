@@ -194,13 +194,13 @@ export function Layout() {
         }
       >
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.22, ease: CK_EASE }}
+              transition={{ duration: 0.2, ease: CK_EASE }}
             >
               <Outlet />
             </motion.div>

@@ -28,7 +28,7 @@ import { AnimatedNumber } from "../components/AnimatedNumber";
 import { ScanStatusBadge } from "../components/Badges";
 import { ScoreRing } from "../components/ScoreRing";
 import { useAppTheme } from "../context/ThemeContext";
-import { CK_EASE, ckStagger } from "../lib/motion";
+import { CK_EASE } from "../lib/motion";
 import type { DashboardSummary, ScanRecord } from "../types/api";
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -387,12 +387,7 @@ export function DashboardPage() {
       )}
 
       {/* Hero Posture Instrument + Stat Trio */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(0)}
-        className="ck-panel ck-instrument rounded-[16px] p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6"
-      >
+      <section className="ck-panel ck-instrument rounded-[16px] p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-6 min-w-0 flex-1">
           <ScoreRing score={displaySummary?.security_score ?? null} size={160} />
 
@@ -536,16 +531,11 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-      </motion.section>
+      </section>
 
       {/* Primary Telemetry Row: 2/3 Main Chart + 1/3 Ranked Outcomes Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <motion.section
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={ckStagger(1)}
-          className="lg:col-span-2 ck-panel rounded-[14px] p-5"
-        >
+        <section className="lg:col-span-2 ck-panel rounded-[14px] p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div>
               <Heading level={2} weight="medium">
@@ -694,15 +684,10 @@ export function DashboardPage() {
               )}
             </motion.div>
           </AnimatePresence>
-        </motion.section>
+        </section>
 
         {/* Ranked Check Outcomes List */}
-        <motion.section
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={ckStagger(2)}
-          className="ck-panel rounded-[14px] p-5 flex flex-col justify-between gap-4"
-        >
+        <section className="ck-panel rounded-[14px] p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <Heading level={2} weight="medium">
@@ -763,16 +748,11 @@ export function DashboardPage() {
               );
             })}
           </div>
-        </motion.section>
+        </section>
       </div>
 
       {/* Recent Scans Table */}
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(3)}
-        className="ck-panel rounded-[14px] overflow-hidden"
-      >
+      <section className="ck-panel rounded-[14px] overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
           <div>
             <Heading level={2} weight="medium">
@@ -814,7 +794,7 @@ export function DashboardPage() {
             </div>
           }
         />
-      </motion.section>
+      </section>
     </div>
   );
 }

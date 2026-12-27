@@ -266,8 +266,8 @@
     --color-overlay-hover: light-dark(rgba(23, 23, 23, 0.04), rgba(255, 255, 255, 0.04));
     --color-overlay-pressed: light-dark(rgba(23, 23, 23, 0.08), rgba(255, 255, 255, 0.08));
     --color-text-primary: light-dark(#171717, #ededef);
-    --color-text-secondary: light-dark(#525252, #9fa3ad);
-    --color-text-disabled: light-dark(#737373, #737782);
+    --color-text-secondary: light-dark(#4b5058, #a7acb6);
+    --color-text-disabled: light-dark(#5c616d, #8d92a0);
     --color-text-accent: light-dark(#0369a1, #7dd3fc);
     --color-on-dark: #ffffff;
     --color-on-light: #111111;
@@ -288,8 +288,8 @@
     --color-on-error-muted: light-dark(#7f1d1d, #fecaca);
     --color-icon-accent: light-dark(#0369a1, #38bdf8);
     --color-icon-primary: light-dark(#171717, #ededef);
-    --color-icon-secondary: light-dark(#525252, #888c96);
-    --color-icon-disabled: light-dark(#737373, #676b75);
+    --color-icon-secondary: light-dark(#4b5058, #9499a6);
+    --color-icon-disabled: light-dark(#5c616d, #7b808d);
     --color-success: light-dark(#16a34a, #10b981);
     --color-warning: light-dark(#b45309, #d97706);
     --color-error: light-dark(#dc2626, #e5484d);
@@ -902,8 +902,8 @@
     --color-overlay: light-dark(#00000080, #000000CC);
     --color-overlay-hover: light-dark(rgba(23, 23, 23, 0.04), rgba(255, 255, 255, 0.04));
     --color-overlay-pressed: light-dark(rgba(23, 23, 23, 0.08), rgba(255, 255, 255, 0.08));
-    --color-text-secondary: light-dark(#525252, #9fa3ad);
-    --color-text-disabled: light-dark(#737373, #737782);
+    --color-text-secondary: light-dark(#4b5058, #a7acb6);
+    --color-text-disabled: light-dark(#5c616d, #8d92a0);
     --color-text-accent: light-dark(#0369a1, #7dd3fc);
     --color-on-accent: light-dark(#ffffff, #08121a);
     --color-on-success: light-dark(#ffffff, #051912);
@@ -921,8 +921,8 @@
     --color-on-warning-muted: light-dark(#78350f, #fde68a);
     --color-on-error-muted: light-dark(#7f1d1d, #fecaca);
     --color-icon-accent: light-dark(#0369a1, #38bdf8);
-    --color-icon-secondary: light-dark(#525252, #888c96);
-    --color-icon-disabled: light-dark(#737373, #676b75);
+    --color-icon-secondary: light-dark(#4b5058, #9499a6);
+    --color-icon-disabled: light-dark(#5c616d, #7b808d);
     --color-success: light-dark(#16a34a, #10b981);
     --color-warning: light-dark(#b45309, #d97706);
     --color-error: light-dark(#dc2626, #e5484d);

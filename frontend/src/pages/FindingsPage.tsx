@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, RotateCcw } from "lucide-react";
-import { motion } from "framer-motion";
+import { Check, Copy, ExternalLink, RotateCcw, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -18,7 +18,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { CheckStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
-import { CK_EASE, ckStagger } from "../lib/motion";
+import { CK_EASE } from "../lib/motion";
 import type { FindingDetail, FindingSummary, WorkflowStatus } from "../types/api";
 
 const PAGE_SIZE = 20;
@@ -49,6 +49,8 @@ export function FindingsPage() {
   const [selectedDetail, setSelectedDetail] = useState<FindingDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
   const [copiedField, setCopiedField] = useState<"arn" | "check" | null>(null);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function FindingsPage() {
       });
       setItems(resp.items);
       setTotal(resp.total);
+      setSelectedIds([]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load findings.");
     } finally {
@@ -105,6 +108,47 @@ export function FindingsPage() {
     } finally {
       setUpdatingStatus(false);
     }
+  };
+
+  const handleBulkWorkflowUpdate = async (nextStatus: WorkflowStatus) => {
+    if (selectedIds.length === 0) return;
+    setBulkUpdating(true);
+    setError(null);
+    try {
+      const updatedList = await Promise.all(
+        selectedIds.map((id) => api.updateFindingStatus(id, nextStatus))
+      );
+      const updatedMap = new Map(updatedList.map((u) => [u.id, u]));
+      setItems((prev) =>
+        prev.map((row) =>
+          updatedMap.has(row.id)
+            ? { ...row, workflow_status: updatedMap.get(row.id)!.workflow_status }
+            : row
+        )
+      );
+      if (selectedDetail && updatedMap.has(selectedDetail.id)) {
+        setSelectedDetail(updatedMap.get(selectedDetail.id)!);
+      }
+      setSelectedIds([]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update selected findings.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const allPageSelected = items.length > 0 && items.every((row) => selectedIds.includes(row.id));
+  const toggleSelectAll = () => {
+    if (allPageSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(items.map((row) => row.id));
+    }
+  };
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const openDetail = async (findingId: string) => {
@@ -141,15 +185,43 @@ export function FindingsPage() {
     setSearchParams({});
   };
 
+  const clearScanScope = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("scan_id");
+    setSearchParams(next);
+  };
+
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
   const hasFilters = Boolean(scanId || q || severity || statusCode || workflowStatus || service || region);
 
   const columns = [
     {
+      key: "select",
+      header: (
+        <input
+          type="checkbox"
+          aria-label="Select all findings on this page"
+          checked={allPageSelected}
+          onChange={toggleSelectAll}
+          className="h-4 w-4 rounded border border-[var(--color-border-control)] accent-[var(--color-accent)] cursor-pointer"
+        />
+      ),
+      width: pixel(44),
+      renderCell: (item: FindingSummary) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${item.check_id}`}
+          checked={selectedIds.includes(item.id)}
+          onChange={() => toggleSelectRow(item.id)}
+          className="h-4 w-4 rounded border border-[var(--color-border-control)] accent-[var(--color-accent)] cursor-pointer"
+        />
+      ),
+    },
+    {
       key: "severity",
       header: "Severity",
-      width: pixel(120),
+      width: pixel(116),
       renderCell: (item: FindingSummary) => <SeverityBadge value={item.severity} />,
     },
     {
@@ -229,15 +301,30 @@ export function FindingsPage() {
           </Text>
         </div>
 
-        {hasFilters && (
-          <Button
-            label="Reset filters"
-            variant="secondary"
-            size="sm"
-            icon={<RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />}
-            onClick={resetFilters}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {scanId && (
+            <span className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-accent-muted)] px-2.5 py-1 text-xs text-[var(--color-text-primary)]">
+              <span className="font-mono tabular-nums">Scan {scanId.slice(0, 8)}</span>
+              <button
+                type="button"
+                aria-label="Clear scan scope filter"
+                onClick={clearScanScope}
+                className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer"
+              >
+                <X size={13} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {hasFilters && (
+            <Button
+              label="Reset filters"
+              variant="secondary"
+              size="sm"
+              icon={<RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />}
+              onClick={resetFilters}
+            />
+          )}
+        </div>
       </div>
 
       {/* Astryx TabList for Severity Filtering */}
@@ -256,12 +343,7 @@ export function FindingsPage() {
       </TabList>
 
       {/* Filter Bar */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(0)}
-        className="ck-panel rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
-      >
+      <div className="ck-panel rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
         <div className="sm:col-span-2">
           <TextInput
             type="search"
@@ -325,17 +407,46 @@ export function FindingsPage() {
             setRegion(val);
           }}
         />
-      </motion.div>
+      </div>
+
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: CK_EASE }}
+            className="ck-panel rounded-[12px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+              {selectedIds.length} finding{selectedIds.length === 1 ? "" : "s"} selected
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {WORKFLOW_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  label={opt.label}
+                  variant="secondary"
+                  size="sm"
+                  isDisabled={bulkUpdating}
+                  onClick={() => void handleBulkWorkflowUpdate(opt.value)}
+                />
+              ))}
+              <Button
+                label="Clear"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedIds([])}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {error && <Banner status="error" title={error} />}
 
       {/* Findings Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={ckStagger(1)}
-        className="ck-panel rounded-[14px] overflow-hidden"
-      >
+      <div className="ck-panel rounded-[14px] overflow-hidden">
         <Table
           data={items}
           columns={columns}
@@ -364,7 +475,7 @@ export function FindingsPage() {
             onChange={(nextPage) => setOffset((nextPage - 1) * PAGE_SIZE)}
           />
         </div>
-      </motion.div>
+      </div>
 
       {/* Astryx Drawer Inspector */}
       <Drawer
