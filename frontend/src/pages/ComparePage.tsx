@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Flame, ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -306,6 +306,41 @@ export function ComparePage() {
             transition={ckStagger(3)}
             className="ck-panel rounded-[14px] overflow-hidden"
           >
+            {/* Proportional Drift Summary Bar */}
+            {comparison.counts.new + comparison.counts.fixed + comparison.counts.still_open > 0 && (
+              <div className="px-5 pt-4 pb-1 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+                  <span>Drift distribution</span>
+                  <span className="font-mono tabular-nums">
+                    {comparison.counts.new} new · {comparison.counts.fixed} fixed ·{" "}
+                    {comparison.counts.still_open} open
+                  </span>
+                </div>
+                <div className="ck-well h-2 w-full rounded-full overflow-hidden flex">
+                  {[
+                    { key: "new", count: comparison.counts.new, color: "#e5484d" },
+                    { key: "fixed", count: comparison.counts.fixed, color: "#10b981" },
+                    { key: "still_open", count: comparison.counts.still_open, color: "#d97706" },
+                  ].map((seg) => {
+                    const totalDiff =
+                      comparison.counts.new +
+                      comparison.counts.fixed +
+                      comparison.counts.still_open;
+                    if (seg.count === 0 || totalDiff === 0) return null;
+                    return (
+                      <motion.div
+                        key={seg.key}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(seg.count / totalDiff) * 100}%` }}
+                        transition={{ duration: 0.5, ease: CK_EASE }}
+                        style={{ backgroundColor: seg.color }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="px-5 pt-3 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <TabList
                 value={activeTab}
@@ -339,18 +374,28 @@ export function ComparePage() {
               </div>
             </div>
 
-            <Table
-              data={activeItems}
-              columns={diffColumns}
-              idKey="id"
-              density="balanced"
-              hasHover
-              emptyState={
-                <div className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
-                  No findings in this category.
-                </div>
-              }
-            />
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: CK_EASE }}
+              >
+                <Table
+                  data={activeItems}
+                  columns={diffColumns}
+                  idKey="id"
+                  density="balanced"
+                  hasHover
+                  emptyState={
+                    <div className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
+                      No findings in this category.
+                    </div>
+                  }
+                />
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </>
       ) : null}

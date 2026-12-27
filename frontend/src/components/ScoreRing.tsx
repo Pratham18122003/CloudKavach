@@ -9,13 +9,13 @@ interface ScoreRingProps {
 
 const DIAL_TICKS = 60;
 
-export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
+export function ScoreRing({ score, size = 160 }: ScoreRingProps) {
   const strokeWidth = 8;
   const center = size / 2;
   const tickOuter = size / 2 - 4;
   const tickInnerMajor = tickOuter - 6;
   const tickInnerMinor = tickOuter - 3.5;
-  const radius = tickInnerMajor - 10;
+  const radius = tickInnerMajor - 11;
 
   const clampedScore = score !== null ? Math.max(0, Math.min(100, score)) : 0;
   const ratio = clampedScore / 100;
@@ -23,11 +23,15 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
   const [animatedScore, setAnimatedScore] = useState<number>(clampedScore);
 
   useEffect(() => {
-    if (score === null) return;
+    if (score === null) {
+      prevScoreRef.current = 0;
+      setAnimatedScore(0);
+      return;
+    }
     const start = prevScoreRef.current;
     prevScoreRef.current = clampedScore;
     const controls = animate(start, clampedScore, {
-      duration: 0.75,
+      duration: 0.72,
       ease: CK_EASE,
       onUpdate: (latest) => setAnimatedScore(latest),
     });
@@ -53,6 +57,9 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
   }, [center, tickInnerMajor, tickInnerMinor, tickOuter]);
 
   const activeTickLimit = animatedScore / 100;
+  const tipAngle = (activeTickLimit * 360 - 90) * (Math.PI / 180);
+  const tipX = center + Math.cos(tipAngle) * radius;
+  const tipY = center + Math.sin(tipAngle) * radius;
 
   return (
     <div
@@ -60,6 +67,16 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} className="relative" aria-hidden="true">
+        {/* Inner recessed face */}
+        <circle
+          cx={center}
+          cy={center}
+          r={radius - 8}
+          fill="var(--color-background-muted)"
+          stroke="var(--color-border)"
+          strokeWidth={1}
+        />
+
         {/* Calibrated 60-tick telemetry bezel */}
         <g>
           {ticks.map((t) => {
@@ -95,7 +112,7 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
           strokeWidth={strokeWidth}
         />
 
-        {/* Score sweep */}
+        {/* Active score sweep */}
         <g transform={`rotate(-90 ${center} ${center})`}>
           {score !== null ? (
             <motion.circle
@@ -108,7 +125,7 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
               strokeLinecap="round"
               initial={{ pathLength: 0 }}
               animate={{ pathLength: ratio }}
-              transition={{ duration: 0.75, ease: CK_EASE }}
+              transition={{ duration: 0.72, ease: CK_EASE }}
             />
           ) : (
             <circle
@@ -122,14 +139,26 @@ export function ScoreRing({ score, size = 152 }: ScoreRingProps) {
             />
           )}
         </g>
+
+        {/* Tracking tip indicator riding the arc */}
+        {score !== null && animatedScore > 0 && (
+          <circle
+            cx={tipX}
+            cy={tipY}
+            r={3.5}
+            fill="var(--color-background-card)"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+          />
+        )}
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="text-2xl font-medium tracking-tight tabular-nums text-[var(--color-text-primary)]">
           {score !== null ? `${animatedScore.toFixed(1)}%` : "N/A"}
         </span>
-        <span className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-          {score !== null ? "Posture score" : "No scan data"}
+        <span className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-0.5">
+          {score !== null ? "Posture index" : "Pending scan"}
         </span>
       </div>
     </div>

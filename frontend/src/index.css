@@ -5,78 +5,78 @@
 @import "@astryxdesign/core/astryx.css";
 @import "./themes/cloudkavach.css";
 
-/* Restrained, instrument-grade surface ramps layered over Astryx CloudKavach theme */
+/* Instrument-grade neutral & vault surface ramps layered over Astryx CloudKavach theme */
 :root,
 :root[data-ck-palette="graphite"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #141415;
-  --color-background-surface: #19191b;
-  --color-background-card: #19191b;
-  --color-background-popover: #202023;
-  --color-background-muted: #232325;
-  --color-text-primary: #ededed;
-  --color-text-secondary: #a1a1a6;
-  --color-text-disabled: #85858b;
-  --color-icon-primary: #ededed;
-  --color-icon-secondary: #85858b;
-  --color-border: rgba(237, 237, 237, 0.08);
-  --color-border-emphasized: rgba(237, 237, 237, 0.16);
-  --color-border-control: rgba(237, 237, 237, 0.18);
+  --color-background-body: #121315;
+  --color-background-surface: #18191c;
+  --color-background-card: #18191c;
+  --color-background-popover: #1f2125;
+  --color-background-muted: #222429;
+  --color-text-primary: #ededef;
+  --color-text-secondary: #9fa3ad;
+  --color-text-disabled: #737782;
+  --color-icon-primary: #ededef;
+  --color-icon-secondary: #888c96;
+  --color-border: rgba(237, 237, 239, 0.08);
+  --color-border-emphasized: rgba(237, 237, 239, 0.16);
+  --color-border-control: rgba(237, 237, 239, 0.18);
   --color-accent: #38bdf8;
-  --color-on-accent: #09131c;
+  --color-on-accent: #08121a;
   --color-accent-muted: rgba(56, 189, 248, 0.13);
   --color-text-accent: #7dd3fc;
   --color-icon-accent: #38bdf8;
-  --color-track: #27272a;
-  --ck-top-highlight: rgba(255, 255, 255, 0.06);
-  --ck-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --color-track: #26282e;
+  --ck-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --ck-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36);
 }
 
-:root[data-ck-palette="ink"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #0b0d14;
-  --color-background-surface: #11141c;
-  --color-background-card: #11141c;
-  --color-background-popover: #171b26;
-  --color-background-muted: #1a1e28;
-  --color-text-primary: #eef0f5;
-  --color-text-secondary: #a3a9b8;
-  --color-text-disabled: #7a8296;
-  --color-icon-primary: #eef0f5;
-  --color-icon-secondary: #7a8296;
-  --color-border: rgba(238, 240, 245, 0.08);
-  --color-border-emphasized: rgba(238, 240, 245, 0.16);
-  --color-border-control: rgba(238, 240, 245, 0.18);
-  --color-accent: #2dd4bf;
-  --color-on-accent: #061816;
-  --color-accent-muted: rgba(45, 212, 191, 0.13);
-  --color-text-accent: #5eead4;
-  --color-icon-accent: #2dd4bf;
-  --color-track: #1f2433;
-  --ck-top-highlight: rgba(238, 240, 245, 0.06);
-  --ck-panel-shadow: inset 0 1px 0 rgba(238, 240, 245, 0.06);
+:root[data-ck-palette="vault"] [data-astryx-theme="cloudkavach"] {
+  --color-background-body: #0c1220;
+  --color-background-surface: #121a2d;
+  --color-background-card: #121a2d;
+  --color-background-popover: #18223a;
+  --color-background-muted: #1a2640;
+  --color-text-primary: #eef2f7;
+  --color-text-secondary: #9aa7bd;
+  --color-text-disabled: #6d7c97;
+  --color-icon-primary: #eef2f7;
+  --color-icon-secondary: #8292ad;
+  --color-border: rgba(238, 242, 247, 0.09);
+  --color-border-emphasized: rgba(238, 242, 247, 0.18);
+  --color-border-control: rgba(238, 242, 247, 0.2);
+  --color-accent: #10b981;
+  --color-on-accent: #04150f;
+  --color-accent-muted: rgba(16, 185, 129, 0.14);
+  --color-text-accent: #34d399;
+  --color-icon-accent: #10b981;
+  --color-track: #202d4a;
+  --ck-panel-shadow: inset 0 1px 0 rgba(238, 242, 247, 0.06), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --ck-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
 }
 
 :root[data-ck-palette="daylight"] [data-astryx-theme="cloudkavach"] {
-  --color-background-body: #fafafa;
+  --color-background-body: #f5f6f8;
   --color-background-surface: #ffffff;
   --color-background-card: #ffffff;
   --color-background-popover: #ffffff;
-  --color-background-muted: #f4f4f5;
-  --color-text-primary: #171717;
-  --color-text-secondary: #525252;
-  --color-text-disabled: #737373;
-  --color-icon-primary: #171717;
-  --color-icon-secondary: #737373;
-  --color-border: rgba(23, 23, 23, 0.08);
-  --color-border-emphasized: rgba(23, 23, 23, 0.16);
-  --color-border-control: rgba(23, 23, 23, 0.18);
+  --color-background-muted: #eef0f4;
+  --color-text-primary: #141518;
+  --color-text-secondary: #525661;
+  --color-text-disabled: #737885;
+  --color-icon-primary: #141518;
+  --color-icon-secondary: #626773;
+  --color-border: rgba(20, 21, 24, 0.09);
+  --color-border-emphasized: rgba(20, 21, 24, 0.18);
+  --color-border-control: rgba(20, 21, 24, 0.2);
   --color-accent: #0369a1;
   --color-on-accent: #ffffff;
   --color-accent-muted: rgba(3, 105, 161, 0.1);
   --color-text-accent: #0369a1;
   --color-icon-accent: #0369a1;
-  --color-track: #e4e4e7;
-  --ck-top-highlight: transparent;
-  --ck-panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --color-track: #e1e4ea;
+  --ck-panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ck-well-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 @layer base {
@@ -121,6 +121,41 @@
 .ck-panel-interactive:hover {
   border-color: var(--color-border-emphasized);
   background-color: var(--color-background-surface);
+}
+
+.ck-well {
+  background-color: var(--color-background-muted);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--ck-well-shadow);
+}
+
+/* Precision instrument corner marks (non-glowing, 1px hairline ticks) */
+.ck-instrument {
+  position: relative;
+}
+
+.ck-instrument::before,
+.ck-instrument::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  border-color: var(--color-border-emphasized);
+}
+
+.ck-instrument::before {
+  top: 10px;
+  left: 10px;
+  border-top: 1px solid;
+  border-left: 1px solid;
+}
+
+.ck-instrument::after {
+  top: 10px;
+  right: 10px;
+  border-top: 1px solid;
+  border-right: 1px solid;
 }
 
 .recharts-cartesian-grid line {

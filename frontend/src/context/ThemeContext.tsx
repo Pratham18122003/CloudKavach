@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { Theme } from "@astryxdesign/core/theme";
 import { cloudkavachTheme } from "../themes/cloudkavach.js";
 
-export type PaletteId = "graphite" | "ink" | "daylight";
+export type PaletteId = "graphite" | "vault" | "daylight";
 export type ColorMode = "dark" | "light";
 
 export interface PaletteMeta {
@@ -22,22 +22,22 @@ export const PALETTES: PaletteMeta[] = [
     swatch: "#38bdf8",
   },
   {
-    id: "ink",
-    label: "Night Shift",
-    tagline: "Deep slate & calibrated teal",
+    id: "vault",
+    label: "Vault Slate",
+    tagline: "Deep navy slate & emerald",
     mode: "dark",
-    swatch: "#2dd4bf",
+    swatch: "#10b981",
   },
   {
     id: "daylight",
     label: "Daylight",
-    tagline: "Paper neutral & cobalt ink",
+    tagline: "Crisp paper & cobalt ink",
     mode: "light",
     swatch: "#0369a1",
   },
 ];
 
-const PALETTE_STORAGE_KEY = "cloudkavach_palette_v5";
+const PALETTE_STORAGE_KEY = "cloudkavach_palette_v6";
 
 interface ThemeContextValue {
   palette: PaletteId;

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
-import { Cloud, GitCompare, LayoutDashboard, LogOut, ShieldAlert } from "lucide-react";
+import { useEffect, useState, type ComponentProps } from "react";
+import { Cloud, GitCompare, LayoutDashboard, LogOut, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AppShell } from "@astryxdesign/core/AppShell";
@@ -8,10 +8,10 @@ import { Kbd } from "@astryxdesign/core/Kbd";
 import { SideNav, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { useAuth } from "../context/AuthContext";
 import { CK_EASE } from "../lib/motion";
+import { CommandPalette } from "./CommandPalette";
 import { KavachLogo } from "./KavachLogo";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
@@ -34,15 +34,13 @@ export function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [quickQuery, setQuickQuery] = useState("");
-  const searchWrapperRef = useRef<HTMLFormElement | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        const input = searchWrapperRef.current?.querySelector("input");
-        input?.focus();
+        setCommandOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -62,14 +60,10 @@ export function Layout() {
     .slice(0, 2)
     .toUpperCase();
 
-  const handleQuickSearch = (e: FormEvent) => {
-    e.preventDefault();
-    const q = quickQuery.trim();
-    navigate(q ? `/findings?q=${encodeURIComponent(q)}` : "/findings");
-  };
-
   return (
     <div className="ck-shell min-h-screen">
+      <CommandPalette isOpen={commandOpen} onClose={() => setCommandOpen(false)} />
+
       <AppShell
         height="fill"
         variant="elevated"
@@ -101,26 +95,17 @@ export function Layout() {
             }
             endContent={
               <div className="flex items-center gap-2.5">
-                <form
-                  ref={searchWrapperRef}
-                  onSubmit={handleQuickSearch}
-                  className="hidden sm:flex items-center gap-1.5"
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="hidden sm:inline-flex items-center justify-between gap-4 w-56 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-1.5 text-xs text-[var(--color-text-secondary)] hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  <div className="w-56">
-                    <TextInput
-                      type="search"
-                      size="sm"
-                      label="Search findings"
-                      isLabelHidden
-                      startIcon="search"
-                      placeholder="Search"
-                      value={quickQuery}
-                      onChange={setQuickQuery}
-                      hasClear
-                    />
-                  </div>
+                  <span className="inline-flex items-center gap-2">
+                    <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Quick jump</span>
+                  </span>
                   <Kbd keys="Ctrl K" />
-                </form>
+                </button>
 
                 <ThemeSwitcher />
 

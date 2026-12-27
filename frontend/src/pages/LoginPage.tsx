@@ -10,51 +10,139 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ApiError } from "../api/client";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { KavachLogo } from "../components/KavachLogo";
 import { ScoreRing } from "../components/ScoreRing";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { useAuth } from "../context/AuthContext";
 import { CK_EASE } from "../lib/motion";
 
-const SAMPLE_CHECKS = [
-  {
-    id: "s3_bucket_level_public_access_block",
-    service: "s3",
-    severity: "Critical",
-    status: "FAIL",
-    color: "#e5484d",
-  },
-  {
-    id: "sqs_queue_https_only_policy",
-    service: "sqs",
-    severity: "High",
-    status: "FAIL",
-    color: "#d97706",
-  },
-  {
-    id: "iam_root_hardware_mfa_enabled",
-    service: "iam",
-    severity: "Critical",
-    status: "PASS",
-    color: "#4cc38a",
-  },
-];
+type PreviewScenarioId = "baseline" | "custom" | "drift";
 
-const SCORE_WEIGHTS = [
-  { label: "Critical", weight: "10", color: "#e5484d" },
-  { label: "High", weight: "6", color: "#d97706" },
-  { label: "Medium", weight: "3", color: "#f59e0b" },
-  { label: "Low", weight: "1", color: "#38bdf8" },
+interface PreviewScenario {
+  id: PreviewScenarioId;
+  label: string;
+  score: number;
+  passedWeight: number;
+  failedWeight: number;
+  summary: string;
+  rows: {
+    id: string;
+    service: string;
+    severity: string;
+    status: string;
+    color: string;
+  }[];
+}
+
+const PREVIEW_SCENARIOS: PreviewScenario[] = [
+  {
+    id: "baseline",
+    label: "Posture baseline",
+    score: 84.6,
+    passedWeight: 132,
+    failedWeight: 24,
+    summary: "Prowler JSON-OCSF · Critical 10 · High 6 · Medium 3 · Low 1",
+    rows: [
+      {
+        id: "s3_bucket_level_public_access_block",
+        service: "s3",
+        severity: "Critical",
+        status: "FAIL",
+        color: "#e5484d",
+      },
+      {
+        id: "iam_root_hardware_mfa_enabled",
+        service: "iam",
+        severity: "Critical",
+        status: "PASS",
+        color: "#4cc38a",
+      },
+      {
+        id: "cloudtrail_multi_region_enabled",
+        service: "cloudtrail",
+        severity: "High",
+        status: "PASS",
+        color: "#4cc38a",
+      },
+    ],
+  },
+  {
+    id: "custom",
+    label: "Custom checks",
+    score: 91.2,
+    passedWeight: 156,
+    failedWeight: 15,
+    summary: "3 custom Prowler controls loaded via --checks-folder",
+    rows: [
+      {
+        id: "sqs_queue_https_only_policy",
+        service: "sqs",
+        severity: "High",
+        status: "FAIL",
+        color: "#d97706",
+      },
+      {
+        id: "sns_topic_https_only_policy",
+        service: "sns",
+        severity: "High",
+        status: "PASS",
+        color: "#4cc38a",
+      },
+      {
+        id: "awslambda_function_reserved_concurrency_configured",
+        service: "awslambda",
+        severity: "Medium",
+        status: "PASS",
+        color: "#4cc38a",
+      },
+    ],
+  },
+  {
+    id: "drift",
+    label: "Drift delta",
+    score: 96.4,
+    passedWeight: 162,
+    failedWeight: 6,
+    summary: "Scan comparison · +11.8% vs baseline · 2 fixed · 1 still open",
+    rows: [
+      {
+        id: "s3_bucket_level_public_access_block",
+        service: "s3",
+        severity: "Critical",
+        status: "FIXED",
+        color: "#4cc38a",
+      },
+      {
+        id: "sqs_queue_https_only_policy",
+        service: "sqs",
+        severity: "High",
+        status: "FIXED",
+        color: "#4cc38a",
+      },
+      {
+        id: "ec2_ebs_default_encryption",
+        service: "ec2",
+        severity: "High",
+        status: "OPEN",
+        color: "#d97706",
+      },
+    ],
+  },
 ];
 
 export function LoginPage() {
   const { login, register } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [scenarioId, setScenarioId] = useState<PreviewScenarioId>("baseline");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const activeScenario =
+    PREVIEW_SCENARIOS.find((s) => s.id === scenarioId) ?? PREVIEW_SCENARIOS[0];
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -76,14 +164,14 @@ export function LoginPage() {
   return (
     <div className="ck-shell min-h-screen flex items-center justify-center px-4 py-10 sm:px-8">
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.36, ease: CK_EASE }}
+        transition={{ duration: 0.34, ease: CK_EASE }}
         className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
       >
-        {/* Left: Product Context & Live Posture Preview */}
+        {/* Left: Product Context & Interactive Sample Instrument */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <KavachLogo size={32} />
               <span className="text-lg font-medium tracking-tight text-[var(--color-text-primary)]">
@@ -98,71 +186,92 @@ export function LoginPage() {
               Read-only AWS security auditing on Prowler JSON-OCSF
             </Heading>
             <Text type="large" color="secondary" display="block">
-              Validate IAM role targets, queue isolated Prowler scans, track finding lifecycle across audits, and export CSV or PDF reports.
+              Validate IAM role targets, run isolated Prowler scans, track remediation lifecycle across audits, and export CSV or PDF reports.
             </Text>
           </div>
 
-          {/* Real Product Instrument Preview */}
-          <div className="ck-panel rounded-[14px] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+          {/* Interactive Sample Posture Instrument */}
+          <div className="ck-panel ck-instrument rounded-[14px] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
               <div className="inline-flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-                <StatusDot variant="success" label="Read-only AWS STS" />
-                <span>Sample posture readout</span>
+                <StatusDot variant="success" label="Sample posture preview" />
+                <span>Sample posture readout (not live AWS data)</span>
               </div>
-              <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
-                prowler-ocsf · exit 0 / 3
-              </span>
+
+              <div className="inline-flex items-center rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-0.5">
+                {PREVIEW_SCENARIOS.map((item) => {
+                  const active = scenarioId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setScenarioId(item.id)}
+                      className={`relative rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? "text-[var(--color-text-primary)]"
+                          : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="login-preview-tab"
+                          transition={{ duration: 0.2, ease: CK_EASE }}
+                          className="absolute inset-0 rounded-[6px] bg-[var(--color-background-surface)] border border-[var(--color-border-emphasized)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <ScoreRing score={84.6} size={136} />
+              <ScoreRing score={activeScenario.score} size={148} />
 
-              <div className="flex-1 min-w-0 space-y-2">
-                {SAMPLE_CHECKS.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: item.color }}
-                        aria-hidden="true"
-                      />
-                      <span className="font-mono text-xs text-[var(--color-text-primary)] truncate">
-                        {item.id}
-                      </span>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeScenario.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: CK_EASE }}
+                  className="flex-1 min-w-0 space-y-2"
+                >
+                  {activeScenario.rows.map((item) => (
+                    <div
+                      key={item.id}
+                      className="ck-well flex items-center justify-between gap-3 rounded-[8px] px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono text-xs text-[var(--color-text-primary)] truncate">
+                          {item.id}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs tabular-nums">
+                        <span className="text-[var(--color-text-secondary)]">{item.service}</span>
+                        <span className="font-medium text-[var(--color-text-primary)]">
+                          {item.status}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs tabular-nums">
-                      <span className="text-[var(--color-text-secondary)]">{item.service}</span>
-                      <span className="text-[var(--color-text-primary)] font-medium">
-                        {item.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             <div className="pt-3 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="text-[var(--color-text-secondary)]">
-                Custom weighted formula: passed / (passed + failed)
+              <span className="text-[var(--color-text-secondary)]">{activeScenario.summary}</span>
+              <span className="font-mono tabular-nums text-[var(--color-text-primary)]">
+                Passed <AnimatedNumber value={activeScenario.passedWeight} /> · Failed{" "}
+                <AnimatedNumber value={activeScenario.failedWeight} />
               </span>
-              <div className="flex flex-wrap items-center gap-4">
-                {SCORE_WEIGHTS.map((item) => (
-                  <span key={item.label} className="inline-flex items-center gap-1.5">
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: item.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-[var(--color-text-secondary)]">{item.label}</span>
-                    <span className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-                      {item.weight}
-                    </span>
-                  </span>
-                ))}
-              </div>
             </div>
           </div>
         </div>
