@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
@@ -22,6 +23,60 @@ from app.schemas.report import ReportCreateRequest, ReportResponse
 from app.services.report_generator import generate_csv_report, generate_pdf_report
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+
+_REPORT_COLUMNS = (
+    Finding.check_id,
+    Finding.title,
+    Finding.severity,
+    Finding.status_code,
+    Finding.is_muted,
+    Finding.workflow_status,
+    Finding.service,
+    Finding.region,
+    Finding.resource_id,
+    Finding.status_detail,
+    Finding.remediation_desc,
+)
+
+
+def _render_report_to_path(
+    db: Session,
+    *,
+    scan: Scan,
+    fmt: Literal["csv", "pdf"],
+    output_path: Path,
+) -> None:
+    """Query scan findings and materialize the CSV or PDF file at output_path."""
+    account = db.get(AWSAccount, scan.aws_account_id)
+    findings_stmt = select(Finding).options(load_only(*_REPORT_COLUMNS)).where(
+        Finding.scan_id == scan.id
+    )
+    if fmt == "pdf":
+        # PDF reports summarize and tabulate non-muted failed findings only.
+        findings_stmt = findings_stmt.where(
+            Finding.status_code == "FAIL",
+            Finding.is_muted.is_(False),
+        )
+    findings = db.scalars(
+        findings_stmt.order_by(
+            Finding.status_code.asc(), Finding.severity.asc(), Finding.check_id.asc()
+        )
+    ).all()
+
+    if fmt == "csv":
+        generate_csv_report(
+            scan=scan,
+            account=account,
+            findings=list(findings),
+            output_path=output_path,
+        )
+    else:
+        generate_pdf_report(
+            scan=scan,
+            account=account,
+            findings=list(findings),
+            output_path=output_path,
+        )
 
 
 @router.get("", response_model=list[ReportResponse])
@@ -60,33 +115,6 @@ def create_report(
             detail=f"Cannot export report for scan in '{scan.status}' state; scan must be completed.",
         )
 
-    account = db.get(AWSAccount, scan.aws_account_id)
-    report_columns = (
-        Finding.check_id,
-        Finding.title,
-        Finding.severity,
-        Finding.status_code,
-        Finding.is_muted,
-        Finding.workflow_status,
-        Finding.service,
-        Finding.region,
-        Finding.resource_id,
-        Finding.status_detail,
-        Finding.remediation_desc,
-    )
-    findings_stmt = select(Finding).options(load_only(*report_columns)).where(
-        Finding.scan_id == scan.id
-    )
-    if payload.format == "pdf":
-        # PDF reports summarize and tabulate non-muted failed findings only.
-        findings_stmt = findings_stmt.where(
-            Finding.status_code == "FAIL",
-            Finding.is_muted.is_(False),
-        )
-    findings = db.scalars(
-        findings_stmt.order_by(Finding.status_code.asc(), Finding.severity.asc(), Finding.check_id.asc())
-    ).all()
-
     report_id = uuid.uuid4()
     base_dir = Path(get_settings().reports_output_dir).resolve()
     user_dir = (base_dir / str(current_user.id)).resolve()
@@ -103,20 +131,12 @@ def create_report(
             detail="Invalid report file path.",
         )
 
-    if payload.format == "csv":
-        generate_csv_report(
-            scan=scan,
-            account=account,
-            findings=list(findings),
-            output_path=output_path,
-        )
-    else:
-        generate_pdf_report(
-            scan=scan,
-            account=account,
-            findings=list(findings),
-            output_path=output_path,
-        )
+    _render_report_to_path(
+        db,
+        scan=scan,
+        fmt=payload.format,
+        output_path=output_path,
+    )
 
     report = Report(
         id=report_id,
@@ -137,7 +157,7 @@ def download_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FileResponse:
-    """Download an owned report file with ownership and path-containment verification."""
+    """Download an owned report file with ownership, containment, and serverless regen."""
     report = db.scalar(
         select(Report).where(Report.id == report_id, Report.user_id == current_user.id)
     )
@@ -149,11 +169,23 @@ def download_report(
 
     base_dir = Path(get_settings().reports_output_dir).resolve()
     resolved_file = Path(report.file_path).resolve()
-    if not resolved_file.is_relative_to(base_dir) or not resolved_file.is_file():
+    if not resolved_file.is_relative_to(base_dir):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Report file is missing or inaccessible.",
         )
+
+    if not resolved_file.is_file():
+        scan = db.scalar(
+            select(Scan).where(Scan.id == report.scan_id, Scan.user_id == current_user.id)
+        )
+        if scan is None or scan.status != "completed" or report.format not in {"csv", "pdf"}:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Report file is missing or inaccessible.",
+            )
+        fmt: Literal["csv", "pdf"] = "csv" if report.format == "csv" else "pdf"
+        _render_report_to_path(db, scan=scan, fmt=fmt, output_path=resolved_file)
 
     media_type = "text/csv; charset=utf-8" if report.format == "csv" else "application/pdf"
     filename = f"cloudkavach-scan-{str(report.scan_id)[:8]}.{report.format}"

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, decode_access_token
+from app.db.init_db import HEAD_ALEMBIC_REVISION, ensure_database_schema, reset_schema_cache
 from app.db.session import enable_sqlite_foreign_keys, get_db
 from app.main import create_app
 from app.models import User
@@ -131,6 +132,65 @@ def test_settings_secret_key_guards() -> None:
         Settings(database_url="postgresql://user:pass@host:5432/cloudkavach").database_url
         == "postgresql+psycopg://user:pass@host:5432/cloudkavach"
     )
+    assert (
+        Settings(
+            database_url="postgresql://user:pass@host:5432/cloudkavach?sslmode=require&pgbouncer=true&connection_limit=5"
+        ).database_url
+        == "postgresql+psycopg://user:pass@host:5432/cloudkavach?sslmode=require"
+    )
+
+
+def test_vercel_postgres_alias_fallback_and_health_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("POSTGRES_URL", "postgres://neon:secret@ep-demo.aws.neon.tech/neondb?sslmode=require")
+    get_settings.cache_clear()
+    try:
+        settings = Settings()
+        assert settings.database_url == (
+            "postgresql+psycopg://neon:secret@ep-demo.aws.neon.tech/neondb?sslmode=require"
+        )
+    finally:
+        monkeypatch.delenv("POSTGRES_URL", raising=False)
+        get_settings.cache_clear()
+
+    # When only localhost is configured on Vercel, /api/health returns a clear diagnostic hint
+    class _BrokenSession:
+        def execute(self, _stmt: object) -> None:
+            raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: _BrokenSession()
+    try:
+        with TestClient(app) as client:
+            resp = client.get("/api/health")
+            assert resp.status_code == 503
+            assert "Neon Postgres" in resp.json()["detail"]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_ensure_database_schema_bootstraps_empty_db_and_aligns_alembic(tmp_path: Path) -> None:
+    reset_schema_cache()
+    db_file = tmp_path / "auto_init.db"
+    db_url = f"sqlite:///{db_file}"
+    engine = create_engine(db_url, connect_args={"check_same_thread": False})
+    try:
+        assert ensure_database_schema(engine) is True
+        assert ensure_database_schema(engine) is False
+
+        inspector = inspect(engine)
+        assert {"users", "aws_accounts", "scans", "findings", "reports", "alembic_version"}.issubset(
+            set(inspector.get_table_names())
+        )
+        with engine.connect() as conn:
+            rev = conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar()
+            assert rev == HEAD_ALEMBIC_REVISION
+
+        # Alembic upgrade head remains a clean no-op after bootstrap
+        command.upgrade(_make_alembic_config(db_url), "head")
+    finally:
+        reset_schema_cache()
+        engine.dispose()
 
 
 def test_vercel_entrypoint_imports_app() -> None:

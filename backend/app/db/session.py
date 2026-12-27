@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+from app.db.init_db import ensure_database_schema
 
 settings = get_settings()
 _is_sqlite = settings.database_url.startswith("sqlite")
@@ -20,11 +21,13 @@ _is_serverless = bool(os.environ.get("VERCEL"))
 _engine_kwargs: dict[str, Any] = {"pool_pre_ping": True}
 if _is_sqlite:
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
-elif _is_serverless:
-    _engine_kwargs["poolclass"] = NullPool
 else:
-    _engine_kwargs["pool_size"] = 10
-    _engine_kwargs["max_overflow"] = 20
+    _engine_kwargs["connect_args"] = {"connect_timeout": 5}
+    if _is_serverless:
+        _engine_kwargs["poolclass"] = NullPool
+    else:
+        _engine_kwargs["pool_size"] = 10
+        _engine_kwargs["max_overflow"] = 20
 
 engine = create_engine(settings.database_url, **_engine_kwargs)
 
@@ -46,7 +49,8 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 
 def get_db() -> Generator[Session, None, None]:
-    """Yield a database session per request and ensure cleanup."""
+    """Ensure schema readiness once and yield a database session per request."""
+    ensure_database_schema(engine)
     db = SessionLocal()
     try:
         yield db

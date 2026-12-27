@@ -2,16 +2,31 @@
 
 from __future__ import annotations
 
+import os
+
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes import accounts, auth, checks, dashboard, findings, reports, scans
-from app.core.config import get_settings
+from app.core.config import get_settings, is_localhost_database_url
+from app.db.init_db import ensure_database_schema
 from app.db.session import get_db
+
+
+def _database_unavailable_detail() -> str:
+    settings = get_settings()
+    if os.environ.get("VERCEL") and is_localhost_database_url(settings.database_url):
+        return (
+            "Database connectivity check failed: DATABASE_URL points to localhost in Vercel "
+            "serverless. Connect a hosted PostgreSQL database (e.g., Neon Postgres) in Vercel "
+            "Storage and redeploy."
+        )
+    return "Database connectivity check failed."
 
 
 def create_app() -> FastAPI:
@@ -33,6 +48,15 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(OperationalError)
+    async def handle_db_operational_error(
+        _request: Request, _exc: OperationalError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": _database_unavailable_detail()},
+        )
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next) -> Response:
@@ -66,10 +90,12 @@ def create_app() -> FastAPI:
     def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
         try:
             db.execute(text("SELECT 1"))
+            if isinstance(db, Session):
+                ensure_database_schema(db.get_bind())
         except SQLAlchemyError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Database connectivity check failed.",
+                detail=_database_unavailable_detail(),
             ) from exc
         return {"status": "ok", "service": "cloudkavach-api", "database": "ok"}
 

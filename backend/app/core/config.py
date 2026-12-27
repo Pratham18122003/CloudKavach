@@ -5,14 +5,56 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_DEV_SECRET = "dev-only-change-this-secret-key-before-production-use"
+_DEFAULT_LOCAL_DB_URL = "postgresql+psycopg://cloudguard:cloudguard@localhost:5432/cloudguard"
 _IS_VERCEL = bool(os.environ.get("VERCEL"))
 _DEFAULT_OUTPUT_ROOT = Path("/tmp/cloudkavach") if _IS_VERCEL else PROJECT_ROOT
+_POSTGRES_ENV_ALIASES = (
+    "POSTGRES_URL",
+    "POSTGRES_PRISMA_URL",
+    "POSTGRES_URL_NON_POOLING",
+    "NEON_DATABASE_URL",
+)
+_UNSUPPORTED_PSYCOPG_QUERY_PARAMS = frozenset({"pgbouncer", "connection_limit"})
+
+
+def is_localhost_database_url(database_url: str) -> bool:
+    """Return True when the configured database URL targets a local loopback host."""
+    try:
+        hostname = (urlsplit(database_url).hostname or "").lower()
+    except ValueError:
+        return False
+    return hostname in {"localhost", "127.0.0.1", "::1", "db"}
+
+
+def normalize_postgres_url(raw_url: str) -> str:
+    """Normalize PostgreSQL URL schemes and strip non-libpq query parameters."""
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+
+    if not url.startswith("postgresql"):
+        return url
+
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+
+    filtered_params = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key.lower() not in _UNSUPPORTED_PSYCOPG_QUERY_PARAMS
+    ]
+    cleaned_query = urlencode(filtered_params)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, cleaned_query, parts.fragment))
 
 
 class Settings(BaseSettings):
@@ -25,7 +67,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "cloudkavach"
     access_token_expire_minutes: int = 60
 
-    database_url: str = "postgresql+psycopg://cloudguard:cloudguard@localhost:5432/cloudguard"
+    database_url: str = _DEFAULT_LOCAL_DB_URL
 
     prowler_bin: str = str(PROJECT_ROOT / "prowler-venv" / "Scripts" / "prowler.exe")
     prowler_output_dir: str = str(_DEFAULT_OUTPUT_ROOT / "scans_output")
@@ -44,10 +86,17 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def normalize_database_url(self) -> Settings:
-        if self.database_url.startswith("postgres://"):
-            self.database_url = "postgresql+psycopg://" + self.database_url[len("postgres://") :]
-        elif self.database_url.startswith("postgresql://"):
-            self.database_url = "postgresql+psycopg://" + self.database_url[len("postgresql://") :]
+        # On Vercel or when DATABASE_URL wasn't overridden from localhost, honor Marketplace Postgres vars.
+        if not self.database_url.strip() or (
+            os.environ.get("VERCEL") and is_localhost_database_url(self.database_url)
+        ):
+            for env_name in _POSTGRES_ENV_ALIASES:
+                candidate = os.environ.get(env_name, "").strip()
+                if candidate and not is_localhost_database_url(candidate):
+                    self.database_url = candidate
+                    break
+
+        self.database_url = normalize_postgres_url(self.database_url)
         return self
 
     @model_validator(mode="after")

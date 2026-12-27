@@ -203,6 +203,17 @@ def test_reports_auth_ownership_csv_and_pdf_exports(
     assert csv_dl.headers["content-type"].startswith("text/csv")
     assert csv_dl.headers.get("x-content-type-options") == "nosniff"
 
+    # Simulate ephemeral /tmp eviction on serverless: delete file and verify regeneration from DB
+    with db_factory() as db:
+        stored_report = db.get(Report, uuid.UUID(csv_report_id))
+        assert stored_report is not None
+        Path(stored_report.file_path).unlink()
+        assert not Path(stored_report.file_path).exists()
+
+    csv_regen = client.get(f"/api/reports/{csv_report_id}", headers=owner_headers)
+    assert csv_regen.status_code == 200
+    assert csv_regen.text == csv_dl.text
+
     rows = list(csv.DictReader(io.StringIO(csv_dl.text)))
     assert len(rows) == 1
     assert rows[0]["title"].startswith("'@SUM")
