@@ -25,7 +25,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def register_user(payload: UserRegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
     """Register a new user account and issue a Bearer access token."""
     normalized_email = payload.email.strip().lower()
-    existing = db.scalar(select(User).where(User.email == normalized_email))
+    existing = db.scalar(select(User.id).where(User.email == normalized_email))
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

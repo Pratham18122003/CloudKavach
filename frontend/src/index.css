@@ -161,3 +161,62 @@
 .recharts-cartesian-grid line {
   stroke: var(--color-border);
 }
+
+/* 3D architectural horizon grid for hero depth */
+.ck-grid-horizon {
+  background-image:
+    linear-gradient(to right, var(--color-border-emphasized) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-border-emphasized) 1px, transparent 1px);
+  background-size: 44px 44px;
+  transform: perspective(760px) rotateX(64deg) translateY(-12%);
+  transform-origin: center top;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 25%, #000 10%, transparent 85%);
+}
+
+@keyframes ck-scan-sweep {
+  0% {
+    transform: translateY(-20%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(420px);
+    opacity: 0;
+  }
+}
+
+.ck-scan-beam {
+  animation: ck-scan-sweep 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes ck-marquee-track {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ck-marquee {
+  display: flex;
+  width: max-content;
+  animation: ck-marquee-track 34s linear infinite;
+}
+
+.ck-marquee-wrapper:hover .ck-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-scan-beam,
+  .ck-marquee {
+    animation: none !important;
+  }
+}

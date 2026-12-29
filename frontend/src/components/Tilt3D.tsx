@@ -12,6 +12,8 @@ interface Tilt3DProps {
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
+  baseRotateX?: number;
+  baseRotateY?: number;
   maxTilt?: number;
   perspective?: number;
   scaleOnHover?: number;
@@ -20,15 +22,18 @@ interface Tilt3DProps {
 
 /**
  * Interactive pointer-driven 3D perspective stage using Framer Motion springs.
- * Child nodes can specify `transform: translateZ(...)` for physical parallax depth.
+ * Lifts the rotating content plane forward along +Z so tilted edges never dip
+ * behind the perspective root during pointer hit-testing.
  */
 export function Tilt3D({
   children,
   className = "",
   style,
-  maxTilt = 7,
-  perspective = 1200,
-  scaleOnHover = 1.01,
+  baseRotateX = 0,
+  baseRotateY = 0,
+  maxTilt = 6,
+  perspective = 1250,
+  scaleOnHover = 1,
   glare = true,
 }: Tilt3DProps) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -36,17 +41,23 @@ export function Tilt3D({
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
-  const hoverSpring = useSpring(0, { stiffness: 260, damping: 26 });
+  const hoverSpring = useSpring(0, { stiffness: 250, damping: 24 });
 
-  const springConfig = { stiffness: 220, damping: 24, mass: 0.6 };
-  const rotateX = useSpring(useTransform(rawY, [-0.5, 0.5], [maxTilt, -maxTilt]), springConfig);
-  const rotateY = useSpring(useTransform(rawX, [-0.5, 0.5], [-maxTilt, maxTilt]), springConfig);
+  const springConfig = { stiffness: 210, damping: 22, mass: 0.65 };
+  const rotateX = useSpring(
+    useTransform(rawY, [-0.5, 0.5], [baseRotateX + maxTilt, baseRotateX - maxTilt]),
+    springConfig
+  );
+  const rotateY = useSpring(
+    useTransform(rawX, [-0.5, 0.5], [baseRotateY - maxTilt, baseRotateY + maxTilt]),
+    springConfig
+  );
   const scale = useTransform(hoverSpring, [0, 1], [1, scaleOnHover]);
 
   const glareX = useSpring(useTransform(rawX, [-0.5, 0.5], [15, 85]), springConfig);
   const glareY = useSpring(useTransform(rawY, [-0.5, 0.5], [15, 85]), springConfig);
-  const glareOpacity = useTransform(hoverSpring, [0, 1], [0, 0.08]);
-  const glareBackground = useMotionTemplate`radial-gradient(520px circle at ${glareX}% ${glareY}%, var(--color-accent), transparent 65%)`;
+  const glareOpacity = useTransform(hoverSpring, [0, 1], [0.02, 0.11]);
+  const glareBackground = useMotionTemplate`radial-gradient(560px circle at ${glareX}% ${glareY}%, var(--color-accent), transparent 64%)`;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (prefersReduced || !ref.current) return;
@@ -84,6 +95,7 @@ export function Tilt3D({
     >
       <motion.div
         style={{
+          z: prefersReduced ? 0 : 48,
           rotateX: prefersReduced ? 0 : rotateX,
           rotateY: prefersReduced ? 0 : rotateY,
           scale: prefersReduced ? 1 : scale,
