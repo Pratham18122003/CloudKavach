@@ -110,12 +110,23 @@ export const api = {
     return apiFetch<UserProfile>("/auth/me");
   },
 
-  getDashboardSummary(params?: { aws_account_id?: string; scan_id?: string }): Promise<DashboardSummary> {
+  getDashboardSummary(
+    params?: { aws_account_id?: string; scan_id?: string },
+    signal?: AbortSignal
+  ): Promise<DashboardSummary> {
     const qs = new URLSearchParams();
     if (params?.aws_account_id) qs.set("aws_account_id", params.aws_account_id);
     if (params?.scan_id) qs.set("scan_id", params.scan_id);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<DashboardSummary>(`/dashboard/summary${suffix}`);
+    return apiFetch<DashboardSummary>(`/dashboard/summary${suffix}`, { signal });
+  },
+
+  getSampleDashboard(signal?: AbortSignal): Promise<DashboardSummary> {
+    return apiFetch<DashboardSummary>("/dashboard/sample", { signal });
+  },
+
+  seedSampleWorkspace(): Promise<DashboardSummary> {
+    return apiFetch<DashboardSummary>("/dashboard/sample-workspace", { method: "POST" });
   },
 
   listAccounts(): Promise<AWSAccount[]> {
@@ -172,18 +183,21 @@ export const api = {
     });
   },
 
-  listFindings(params: {
-    q?: string;
-    scan_id?: string;
-    aws_account_id?: string;
-    severity?: string;
-    status_code?: string;
-    workflow_status?: string;
-    service?: string;
-    region?: string;
-    limit?: number;
-    offset?: number;
-  }): Promise<FindingListResponse> {
+  listFindings(
+    params: {
+      q?: string;
+      scan_id?: string;
+      aws_account_id?: string;
+      severity?: string;
+      status_code?: string;
+      workflow_status?: string;
+      service?: string;
+      region?: string;
+      limit?: number;
+      offset?: number;
+    },
+    signal?: AbortSignal
+  ): Promise<FindingListResponse> {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([key, val]) => {
       if (val !== undefined && val !== "") {
@@ -191,7 +205,7 @@ export const api = {
       }
     });
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return apiFetch<FindingListResponse>(`/findings${suffix}`);
+    return apiFetch<FindingListResponse>(`/findings${suffix}`, { signal });
   },
 
   getFinding(findingId: string): Promise<FindingDetail> {
@@ -216,14 +230,37 @@ export const api = {
     return apiFetch<CustomCheckInfo[]>("/checks/custom");
   },
 
-  getSampleFinops(region = "us-east-1"): Promise<FinOpsScanResult> {
-    return apiFetch<FinOpsScanResult>(`/finops/sample?region=${encodeURIComponent(region)}`);
+  getSampleFinops(params?: {
+    regions?: string[];
+    snapshot_stale_days?: number;
+    ec2_idle_cpu_threshold?: number;
+    ec2_lookback_days?: number;
+  }): Promise<FinOpsScanResult> {
+    const qs = new URLSearchParams();
+    if (params?.regions && params.regions.length > 0) {
+      qs.set("regions", params.regions.join(","));
+    }
+    if (params?.snapshot_stale_days !== undefined) {
+      qs.set("snapshot_stale_days", String(params.snapshot_stale_days));
+    }
+    if (params?.ec2_idle_cpu_threshold !== undefined) {
+      qs.set("ec2_idle_cpu_threshold", String(params.ec2_idle_cpu_threshold));
+    }
+    if (params?.ec2_lookback_days !== undefined) {
+      qs.set("ec2_lookback_days", String(params.ec2_lookback_days));
+    }
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<FinOpsScanResult>(`/finops/sample${suffix}`);
   },
 
   runFinopsScan(payload: {
     mode: "mock" | "aws";
     aws_account_id?: string;
     regions?: string[];
+    snapshot_stale_days?: number;
+    ec2_idle_cpu_threshold?: number;
+    ec2_lookback_days?: number;
+    required_tags?: string[];
   }): Promise<FinOpsScanResult> {
     return apiFetch<FinOpsScanResult>("/finops/scan", {
       method: "POST",

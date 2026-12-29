@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { Cloud, GitCompare, LayoutDashboard, LogOut, Search, ShieldAlert } from "lucide-react";
+import { Cloud, Coins, GitCompare, LayoutDashboard, LogOut, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AppShell } from "@astryxdesign/core/AppShell";
@@ -19,6 +19,7 @@ const AUDIT_NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/findings", label: "Findings", icon: ShieldAlert, end: false },
   { to: "/compare", label: "Scan compare", icon: GitCompare, end: false },
+  { to: "/finops", label: "FinOps & waste", icon: Coins, end: false },
 ];
 
 const ENV_NAV = [{ to: "/accounts", label: "AWS accounts", icon: Cloud, end: false }];

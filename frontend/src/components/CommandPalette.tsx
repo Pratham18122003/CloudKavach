@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Cloud, GitCompare, LayoutDashboard, Palette, Search, ShieldAlert } from "lucide-react";
+import { Cloud, Coins, GitCompare, LayoutDashboard, Palette, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Kbd } from "@astryxdesign/core/Kbd";
@@ -52,6 +52,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         hint: "New / fixed / open",
         icon: GitCompare,
         run: () => navigate("/compare"),
+      },
+      {
+        id: "nav-finops",
+        group: "Navigate",
+        label: "FinOps & cost waste",
+        hint: "Savings & tags",
+        icon: Coins,
+        run: () => navigate("/finops"),
       },
       {
         id: "nav-accounts",

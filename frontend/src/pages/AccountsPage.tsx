@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ArrowUpRight, Play, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -16,6 +17,7 @@ import type { AWSAccount, CustomCheckInfo, FinOpsScanResult, ScanRecord } from "
 const ROLE_ARN_PATTERN = /^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/;
 
 export function AccountsPage() {
+  const navigate = useNavigate();
   const [accounts, setAccounts] = useState<AWSAccount[]>([]);
   const [scans, setScans] = useState<ScanRecord[]>([]);
   const [customChecks, setCustomChecks] = useState<CustomCheckInfo[]>([]);
@@ -34,7 +36,7 @@ export function AccountsPage() {
   const [finopsPreview, setFinopsPreview] = useState<FinOpsScanResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const refreshAll = async () => {
+  const refreshAll = useCallback(async () => {
     setLoading(true);
     try {
       const [acctList, scanList, customList, sampleFinops] = await Promise.all([
@@ -52,11 +54,24 @@ export function AccountsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void refreshAll();
-  }, []);
+  }, [refreshAll]);
+
+  const hasActiveScan = scans.some((s) => s.status === "queued" || s.status === "running");
+
+  useEffect(() => {
+    if (!hasActiveScan) return;
+    const timer = window.setInterval(() => {
+      api
+        .listScans()
+        .then(setScans)
+        .catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveScan]);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -380,9 +395,18 @@ export function AccountsPage() {
                 {finopsPreview.summary.estimate_disclaimer}
               </Text>
             </div>
-            <div className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
-              Est. ~${finopsPreview.summary.estimated_monthly_savings_usd.toFixed(2)}/mo ·{" "}
-              {finopsPreview.summary.total_findings} findings
+            <div className="flex items-center gap-3">
+              <div className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+                Est. ~${finopsPreview.summary.estimated_monthly_savings_usd.toFixed(2)}/mo ·{" "}
+                {finopsPreview.summary.total_findings} findings
+              </div>
+              <Button
+                label="Open explorer"
+                variant="secondary"
+                size="sm"
+                endContent={<ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />}
+                onClick={() => navigate("/finops")}
+              />
             </div>
           </div>
           <div className="divide-y divide-[var(--color-border)]">

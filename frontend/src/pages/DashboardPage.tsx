@@ -1,19 +1,33 @@
-import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, ArrowUpRight, Cloud, Download, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Cloud,
+  Coins,
+  Database,
+  Download,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
   Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -46,14 +60,41 @@ const OUTCOME_COLORS: Record<string, string> = {
   MUTED: "#85858b",
 };
 
-const SAMPLE_PREVIEW_SUMMARY: DashboardSummary = {
+const WORKFLOW_COLORS: Record<string, string> = {
+  open: "#e5484d",
+  in_progress: "#f59e0b",
+  resolved: "#10b981",
+  accepted_risk: "#38bdf8",
+};
+
+const WORKFLOW_LABELS: Record<string, string> = {
+  open: "Open",
+  in_progress: "In progress",
+  resolved: "Resolved",
+  accepted_risk: "Accepted risk",
+};
+
+const FINOPS_CATEGORY_LABELS: Record<string, string> = {
+  idle_ec2: "Idle EC2",
+  unattached_ebs: "Unattached EBS",
+  gp2_to_gp3: "gp2 → gp3",
+  stale_snapshot: "Stale Snapshots",
+  missing_tags: "Missing Tags",
+};
+
+const SAMPLE_FALLBACK_SUMMARY: DashboardSummary = {
   total_accounts: 1,
   total_scans: 3,
   latest_scan: {
-    id: "sample01-ocsf-preview",
+    id: "00000000-0000-4000-8000-000000000003",
     aws_account_id: "sample-aws-account",
     status: "completed",
-    scan_scope: { include_custom_checks: true },
+    scan_scope: {
+      regions: ["us-east-1", "us-west-2", "ap-south-1"],
+      include_custom_checks: true,
+      include_finops: true,
+      finops_mode: "mock",
+    },
     prowler_exit_code: 3,
     score: 84.6,
     passed_weight: 132,
@@ -88,18 +129,65 @@ const SAMPLE_PREVIEW_SUMMARY: DashboardSummary = {
     { name: "ec2", count: 1 },
     { name: "cloudtrail", count: 1 },
   ],
+  region_breakdown: [
+    { name: "us-east-1", count: 4 },
+    { name: "us-west-2", count: 2 },
+    { name: "ap-south-1", count: 1 },
+  ],
+  workflow_breakdown: [
+    { name: "open", count: 4 },
+    { name: "in_progress", count: 2 },
+    { name: "accepted_risk", count: 1 },
+    { name: "resolved", count: 0 },
+  ],
+  compliance_breakdown: [
+    { name: "CIS-AWS-2.0", count: 5 },
+    { name: "NIST-800-53", count: 4 },
+    { name: "PCI-DSS-3.2.1", count: 3 },
+    { name: "SOC2", count: 3 },
+  ],
+  finops_summary: {
+    total_findings: 13,
+    by_category: {
+      unattached_ebs: 2,
+      gp2_to_gp3: 4,
+      stale_snapshot: 3,
+      idle_ec2: 3,
+      missing_tags: 4,
+    },
+    by_severity: { High: 4, Medium: 4, Low: 5 },
+    savings_by_category: {
+      idle_ec2: 112.03,
+      unattached_ebs: 60.0,
+      stale_snapshot: 51.0,
+      gp2_to_gp3: 34.0,
+    },
+    tag_compliance_percent: 66.7,
+    estimated_monthly_savings_usd: 257.03,
+    estimated_annual_savings_usd: 3084.36,
+    is_heuristic_estimate: true,
+    estimate_disclaimer:
+      "Heuristic monthly savings estimate using standard on-demand reference rates; not guaranteed AWS billing truth.",
+    mode: "mock",
+    regions_scanned: ["us-east-1", "us-west-2", "ap-south-1"],
+  },
+  scan_metadata: {
+    is_sample_preview: true,
+    duration_seconds: 138.0,
+    exit_code_meaning: "3 (healthy scan; failing checks recorded)",
+    score_weights: { Critical: 10, High: 6, Medium: 3, Low: 1 },
+    evaluated_weight_total: 156,
+    custom_checks_enabled: true,
+    finops_mode: "mock",
+    services_count: 5,
+    regions_count: 3,
+  },
   recent_scans: [],
   available_services: ["s3", "iam", "sqs", "ec2", "cloudtrail"],
-  available_regions: ["us-east-1", "ap-south-1"],
+  available_regions: ["us-east-1", "us-west-2", "ap-south-1"],
 };
 
-const SAMPLE_TREND_DATA = [
-  { id: "run-01", score: 71.4, failed: 11 },
-  { id: "run-02", score: 78.9, failed: 9 },
-  { id: "run-03", score: 84.6, failed: 7 },
-];
-
-type ChartView = "services" | "severity" | "trend";
+type ChartView = "services" | "severity" | "regions" | "trend";
 
 function ChartTooltip({
   active,
@@ -108,21 +196,26 @@ function ChartTooltip({
   unit,
 }: {
   active?: boolean;
-  payload?: Array<{ value?: number }>;
+  payload?: Array<{ name?: string; value?: number; color?: string }>;
   label?: string;
   unit: string;
 }) {
   if (!active || !payload || payload.length === 0) return null;
-  const val = payload[0]?.value ?? 0;
   return (
     <div
-      className="rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-3 py-2 text-xs"
+      className="rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-3 py-2 text-xs space-y-1"
       style={{ boxShadow: "0 8px 20px rgba(0, 0, 0, 0.28)" }}
     >
-      <div className="font-mono text-[var(--color-text-secondary)]">{label}</div>
-      <div className="mt-0.5 font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-        {val} {unit}
-      </div>
+      {label && <div className="font-mono text-[var(--color-text-secondary)]">{label}</div>}
+      {payload.map((entry, idx) => (
+        <div
+          key={`${entry.name ?? "val"}-${idx}`}
+          className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]"
+        >
+          {payload.length > 1 && entry.name ? `${entry.name}: ` : ""}
+          {entry.value ?? 0} {unit}
+        </div>
+      ))}
     </div>
   );
 }
@@ -132,44 +225,247 @@ export function DashboardPage() {
   const { token } = useTheme();
   const { paletteMeta } = useAppTheme();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [sampleSummary, setSampleSummary] = useState<DashboardSummary>(SAMPLE_FALLBACK_SUMMARY);
   const [chartView, setChartView] = useState<ChartView>("services");
   const [showSamplePreview, setShowSamplePreview] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
   const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const accentColor = paletteMeta.swatch;
   const axisTickColor = token("--color-text-secondary");
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getDashboardSummary();
+      const data = await api.getDashboardSummary(undefined, signal);
       setSummary(data);
+      if (data.total_scans === 0) {
+        api
+          .getSampleDashboard(signal)
+          .then((preview) => setSampleSummary(preview))
+          .catch(() => undefined);
+      }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof ApiError ? err.message : "Failed to load dashboard summary.");
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const handleSeedSampleWorkspace = async () => {
+    setSeeding(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const seeded = await api.seedSampleWorkspace();
+      setSummary(seeded);
+      setShowSamplePreview(false);
+      setNotice(
+        "Loaded sanitized sample audit workspace (1 Sandbox account + 2 completed scans + FinOps audit) into your database."
+      );
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Failed to load sample audit workspace."
+      );
+    } finally {
+      setSeeding(false);
+    }
   };
 
-  const handleExport = async (scanId: string, format: "csv" | "pdf") => {
+  const handleExport = useCallback(async (scanId: string, format: "csv" | "pdf") => {
     setExporting(format);
     setError(null);
     try {
       const report = await api.createReport(scanId, format);
       await api.downloadReport(report.id, `cloudkavach-scan-${scanId.slice(0, 8)}.${format}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Failed to export ${format.toUpperCase()} report.`);
+      setError(
+        err instanceof ApiError ? err.message : `Failed to export ${format.toUpperCase()} report.`
+      );
     } finally {
       setExporting(null);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void loadDashboard();
-  }, []);
+    const controller = new AbortController();
+    void loadDashboard(controller.signal);
+    return () => controller.abort();
+  }, [loadDashboard]);
+
+  const hasLiveScans = (summary?.total_scans ?? 0) > 0;
+  const isPreviewMode = !hasLiveScans && showSamplePreview;
+  const displaySummary = isPreviewMode ? sampleSummary : summary;
+
+  const totalFailedInChart = useMemo(
+    () => (displaySummary?.severity_breakdown ?? []).reduce((sum, b) => sum + b.count, 0),
+    [displaySummary?.severity_breakdown]
+  );
+
+  const totalOutcomes = useMemo(
+    () => (displaySummary?.status_breakdown ?? []).reduce((sum, b) => sum + b.count, 0),
+    [displaySummary?.status_breakdown]
+  );
+
+  const activeChartData = useMemo(() => {
+    if (chartView === "services") return displaySummary?.service_breakdown ?? [];
+    if (chartView === "regions") return displaySummary?.region_breakdown ?? [];
+    return displaySummary?.severity_breakdown ?? [];
+  }, [chartView, displaySummary]);
+
+  const trendData = useMemo(() => {
+    const sourceScans = displaySummary?.recent_scans ?? [];
+    return sourceScans
+      .filter((s) => s.status === "completed" && s.score !== null)
+      .slice()
+      .reverse()
+      .map((s) => ({
+        id: s.id.slice(0, 8),
+        score: Number((s.score ?? 0).toFixed(1)),
+        failed: s.failed_findings,
+      }));
+  }, [displaySummary?.recent_scans]);
+
+  const workflowDonutData = useMemo(
+    () =>
+      (displaySummary?.workflow_breakdown ?? [])
+        .filter((b) => b.count > 0)
+        .map((b) => ({
+          name: WORKFLOW_LABELS[b.name] ?? b.name,
+          rawKey: b.name,
+          value: b.count,
+          fill: WORKFLOW_COLORS[b.name] ?? "#85858b",
+        })),
+    [displaySummary?.workflow_breakdown]
+  );
+
+  const finopsCategorySeries = useMemo(() => {
+    const savingsMap = displaySummary?.finops_summary?.savings_by_category ?? {};
+    const countMap = displaySummary?.finops_summary?.by_category ?? {};
+    const keys = new Set([...Object.keys(savingsMap), ...Object.keys(countMap)]);
+    return Array.from(keys)
+      .map((key) => ({
+        key,
+        name: FINOPS_CATEGORY_LABELS[key] ?? key,
+        savings: Number((savingsMap[key] ?? 0).toFixed(2)),
+        count: countMap[key] ?? 0,
+      }))
+      .sort((a, b) => b.savings - a.savings || b.count - a.count);
+  }, [displaySummary?.finops_summary]);
+
+  const scanColumns = useMemo(
+    () => [
+      {
+        key: "id",
+        header: "Scan ID",
+        width: pixel(88),
+        renderCell: (scan: ScanRecord) => (
+          <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+            {scan.id.slice(0, 8)}
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        header: "Status",
+        width: pixel(118),
+        renderCell: (scan: ScanRecord) => <ScanStatusBadge value={scan.status} />,
+      },
+      {
+        key: "score",
+        header: "Score",
+        width: pixel(76),
+        align: "end" as const,
+        renderCell: (scan: ScanRecord) => (
+          <span className="font-mono text-xs font-medium tabular-nums text-[var(--color-text-primary)]">
+            {scan.score !== null ? `${scan.score.toFixed(1)}%` : "N/A"}
+          </span>
+        ),
+      },
+      {
+        key: "counts",
+        header: "Failed / Total",
+        width: pixel(104),
+        align: "end" as const,
+        renderCell: (scan: ScanRecord) => (
+          <span className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+            {scan.failed_findings} / {scan.total_findings}
+          </span>
+        ),
+      },
+      {
+        key: "finops",
+        header: "FinOps est.",
+        width: pixel(106),
+        align: "end" as const,
+        renderCell: (scan: ScanRecord) => {
+          const est = scan.finops_report?.summary?.estimated_monthly_savings_usd;
+          return (
+            <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
+              {typeof est === "number" ? `~$${est.toFixed(0)}/mo` : "—"}
+            </span>
+          );
+        },
+      },
+      {
+        key: "created_at",
+        header: "Created",
+        width: proportional(1, { minWidth: 120 }),
+        renderCell: (scan: ScanRecord) => (
+          <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
+            {new Date(scan.created_at).toLocaleString()}
+          </span>
+        ),
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        width: pixel(280),
+        align: "end" as const,
+        renderCell: (scan: ScanRecord) => (
+          <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+            {scan.status === "completed" && !isPreviewMode && (
+              <>
+                <Button
+                  label="CSV"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleExport(scan.id, "csv")}
+                />
+                <Button
+                  label="PDF"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleExport(scan.id, "pdf")}
+                />
+              </>
+            )}
+            <Button
+              label="Compare"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(isPreviewMode ? "/accounts" : `/compare?scan_id=${scan.id}`)}
+            />
+            <Button
+              label="Findings"
+              variant="secondary"
+              size="sm"
+              endContent={<ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />}
+              onClick={() =>
+                navigate(isPreviewMode ? "/accounts" : `/findings?scan_id=${scan.id}`)
+              }
+            />
+          </div>
+        ),
+      },
+    ],
+    [handleExport, isPreviewMode, navigate]
+  );
 
   if (loading && !summary) {
     return (
@@ -186,135 +482,10 @@ export function DashboardPage() {
     );
   }
 
-  const hasLiveScans = (summary?.total_scans ?? 0) > 0;
-  const isPreviewMode = !hasLiveScans && showSamplePreview;
-  const displaySummary = isPreviewMode ? SAMPLE_PREVIEW_SUMMARY : summary;
-
-  const totalFailedInChart = (displaySummary?.severity_breakdown ?? []).reduce(
-    (sum, b) => sum + b.count,
-    0
-  );
-  const totalOutcomes = (displaySummary?.status_breakdown ?? []).reduce(
-    (sum, b) => sum + b.count,
-    0
-  );
-  const activeChartData =
-    chartView === "services"
-      ? displaySummary?.service_breakdown ?? []
-      : displaySummary?.severity_breakdown ?? [];
-
-  const trendData = isPreviewMode
-    ? SAMPLE_TREND_DATA
-    : (summary?.recent_scans ?? [])
-        .filter((s) => s.status === "completed" && s.score !== null)
-        .slice()
-        .reverse()
-        .map((s) => ({
-          id: s.id.slice(0, 8),
-          score: Number((s.score ?? 0).toFixed(1)),
-          failed: s.failed_findings,
-        }));
-
-  const scanColumns = [
-    {
-      key: "id",
-      header: "Scan ID",
-      width: pixel(88),
-      renderCell: (scan: ScanRecord) => (
-        <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
-          {scan.id.slice(0, 8)}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      width: pixel(118),
-      renderCell: (scan: ScanRecord) => <ScanStatusBadge value={scan.status} />,
-    },
-    {
-      key: "score",
-      header: "Score",
-      width: pixel(76),
-      align: "end" as const,
-      renderCell: (scan: ScanRecord) => (
-        <span className="font-mono text-xs font-medium tabular-nums text-[var(--color-text-primary)]">
-          {scan.score !== null ? `${scan.score.toFixed(1)}%` : "N/A"}
-        </span>
-      ),
-    },
-    {
-      key: "counts",
-      header: "Failed / Total",
-      width: pixel(104),
-      align: "end" as const,
-      renderCell: (scan: ScanRecord) => (
-        <span className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
-          {scan.failed_findings} / {scan.total_findings}
-        </span>
-      ),
-    },
-    {
-      key: "exit",
-      header: "Exit code",
-      width: pixel(76),
-      align: "end" as const,
-      renderCell: (scan: ScanRecord) => (
-        <span className="font-mono text-xs tabular-nums text-[var(--color-text-secondary)]">
-          {scan.prowler_exit_code ?? "—"}
-        </span>
-      ),
-    },
-    {
-      key: "created_at",
-      header: "Created",
-      width: proportional(1, { minWidth: 120 }),
-      renderCell: (scan: ScanRecord) => (
-        <span className="text-xs tabular-nums text-[var(--color-text-secondary)]">
-          {new Date(scan.created_at).toLocaleString()}
-        </span>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      width: pixel(280),
-      align: "end" as const,
-      renderCell: (scan: ScanRecord) => (
-        <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
-          {scan.status === "completed" && (
-            <>
-              <Button
-                label="CSV"
-                variant="ghost"
-                size="sm"
-                onClick={() => void handleExport(scan.id, "csv")}
-              />
-              <Button
-                label="PDF"
-                variant="ghost"
-                size="sm"
-                onClick={() => void handleExport(scan.id, "pdf")}
-              />
-            </>
-          )}
-          <Button
-            label="Compare"
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(`/compare?scan_id=${scan.id}`)}
-          />
-          <Button
-            label="Findings"
-            variant="secondary"
-            size="sm"
-            endContent={<ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />}
-            onClick={() => navigate(`/findings?scan_id=${scan.id}`)}
-          />
-        </div>
-      ),
-    },
-  ];
+  const meta = displaySummary?.scan_metadata;
+  const finopsSummary = displaySummary?.finops_summary;
+  const complianceBuckets = displaySummary?.compliance_breakdown ?? [];
+  const maxComplianceCount = Math.max(1, ...complianceBuckets.map((c) => c.count));
 
   return (
     <div className="space-y-6">
@@ -322,10 +493,10 @@ export function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <Heading level={1} weight="medium">
-            Posture overview
+            Posture & FinOps overview
           </Heading>
           <Text size="sm" color="secondary">
-            Weighted telemetry from your latest completed Prowler JSON-OCSF scan
+            Weighted Prowler OCSF posture telemetry, compliance coverage, and heuristic FinOps savings
           </Text>
         </div>
 
@@ -351,12 +522,22 @@ export function DashboardPage() {
             </>
           )}
           {!hasLiveScans && (
-            <Button
-              label={showSamplePreview ? "Show live empty state" : "Show sample preview"}
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowSamplePreview((prev) => !prev)}
-            />
+            <>
+              <Button
+                label={seeding ? "Loading sample..." : "Load sample workspace"}
+                variant="secondary"
+                size="sm"
+                isLoading={seeding}
+                icon={<Database size={15} strokeWidth={1.5} aria-hidden="true" />}
+                onClick={() => void handleSeedSampleWorkspace()}
+              />
+              <Button
+                label={showSamplePreview ? "Show live empty state" : "Show sample preview"}
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowSamplePreview((prev) => !prev)}
+              />
+            </>
           )}
           <Button
             label="Refresh"
@@ -367,37 +548,41 @@ export function DashboardPage() {
             onClick={() => void loadDashboard()}
           />
           <Button
-            label="Accounts & scans"
+            label="FinOps explorer"
             variant="primary"
             size="sm"
-            icon={<Cloud size={15} strokeWidth={1.5} aria-hidden="true" />}
-            onClick={() => navigate("/accounts")}
+            icon={<Coins size={15} strokeWidth={1.5} aria-hidden="true" />}
+            onClick={() => navigate("/finops")}
           />
         </div>
       </div>
 
+      {notice && <Banner status="success" title={notice} />}
       {error && <Banner status="error" title={error} />}
 
       {isPreviewMode && (
         <Banner
           status="info"
-          title="Sample Prowler OCSF preview — not live AWS data"
-          description="Connect a read-only AWS account and run a worker scan to replace this preview with live posture metrics."
+          title="Sample Prowler OCSF + FinOps preview — not live AWS data"
+          description="Use 'Load sample workspace' to populate PostgreSQL with interactive OCSF & FinOps records for Findings, Compare, and Reports, or connect a read-only AWS account."
         />
       )}
 
-      {/* Hero Posture Instrument + Stat Trio */}
+      {/* Hero Posture Instrument + 4-card Stat Grid */}
       <section className="ck-panel ck-instrument rounded-[16px] p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-6 min-w-0 flex-1">
           <ScoreRing score={displaySummary?.security_score ?? null} size={160} />
 
           <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs text-[var(--color-text-secondary)]">
-                {isPreviewMode ? "Sample Prowler OCSF model" : "CloudKavach weighted model"}
+                {isPreviewMode ? "Sample OCSF + FinOps telemetry" : "CloudKavach weighted model"}
               </span>
               {displaySummary?.latest_scan && (
                 <ScanStatusBadge value={displaySummary.latest_scan.status} />
+              )}
+              {meta?.custom_checks_enabled && (
+                <Badge variant="neutral" label="3 custom checks" />
               )}
             </div>
 
@@ -447,8 +632,8 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Stat Cards */}
-        <div className="grid grid-cols-3 gap-3 xl:w-[380px] shrink-0">
+        {/* 2x2 Stat Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 xl:w-[390px] shrink-0">
           <motion.button
             type="button"
             whileTap={{ scale: 0.985 }}
@@ -459,19 +644,51 @@ export function DashboardPage() {
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Failed</span>
               <AlertTriangle
-                size={16}
+                size={15}
                 strokeWidth={1.5}
                 className="text-[var(--color-text-error)]"
                 aria-hidden="true"
               />
             </div>
-            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2 text-[26px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={displaySummary?.failed_findings ?? 0} />
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs tabular-nums text-[var(--color-text-secondary)]">
+            <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums text-[var(--color-text-secondary)]">
               <span>of {displaySummary?.total_findings ?? 0}</span>
               <ArrowUpRight
-                size={14}
+                size={13}
+                strokeWidth={1.5}
+                className="text-[var(--color-icon-secondary)] group-hover:text-[var(--color-text-primary)] transition-colors"
+                aria-hidden="true"
+              />
+            </div>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.985 }}
+            transition={{ duration: 0.14, ease: CK_EASE }}
+            onClick={() => navigate("/finops")}
+            className="ck-panel ck-panel-interactive rounded-[12px] p-4 text-left cursor-pointer group"
+          >
+            <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+              <span>Est. savings</span>
+              <Coins
+                size={15}
+                strokeWidth={1.5}
+                className="text-[var(--color-icon-accent)]"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-2 text-[24px] leading-none font-medium tracking-tight tabular-nums text-[var(--color-text-primary)]">
+              {finopsSummary
+                ? `~$${Math.round(finopsSummary.estimated_monthly_savings_usd)}`
+                : "—"}
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+              <span>{finopsSummary ? "Heuristic /mo" : "Enable FinOps"}</span>
+              <ArrowUpRight
+                size={13}
                 strokeWidth={1.5}
                 className="text-[var(--color-icon-secondary)] group-hover:text-[var(--color-text-primary)] transition-colors"
                 aria-hidden="true"
@@ -488,20 +705,15 @@ export function DashboardPage() {
           >
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Accounts</span>
-              <Cloud
-                size={16}
-                strokeWidth={1.5}
-                className="text-[var(--color-icon-secondary)]"
-                aria-hidden="true"
-              />
+              <Cloud size={15} strokeWidth={1.5} className="text-[var(--color-icon-secondary)]" aria-hidden="true" />
             </div>
-            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2 text-[26px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={displaySummary?.total_accounts ?? 0} />
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
-              <span>Read-only</span>
+            <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+              <span>{displaySummary?.available_regions.length ?? 0} regions</span>
               <ArrowUpRight
-                size={14}
+                size={13}
                 strokeWidth={1.5}
                 className="text-[var(--color-icon-secondary)] group-hover:text-[var(--color-text-primary)] transition-colors"
                 aria-hidden="true"
@@ -512,28 +724,23 @@ export function DashboardPage() {
           <div className="ck-panel rounded-[12px] p-4">
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>Scans</span>
-              <Activity
-                size={16}
-                strokeWidth={1.5}
-                className="text-[var(--color-icon-secondary)]"
-                aria-hidden="true"
-              />
+              <Activity size={15} strokeWidth={1.5} className="text-[var(--color-icon-secondary)]" aria-hidden="true" />
             </div>
-            <div className="mt-2.5 text-[28px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
+            <div className="mt-2 text-[26px] leading-none font-medium tracking-tight text-[var(--color-text-primary)]">
               <AnimatedNumber value={displaySummary?.total_scans ?? 0} />
             </div>
-            <div className="mt-2 text-xs text-[var(--color-text-secondary)] truncate capitalize">
-              {isPreviewMode
+            <div className="mt-1.5 text-xs text-[var(--color-text-secondary)] truncate">
+              {meta?.duration_seconds !== null && meta?.duration_seconds !== undefined
+                ? `${meta.duration_seconds}s last run`
+                : isPreviewMode
                 ? "Sample"
-                : displaySummary?.latest_scan
-                ? displaySummary.latest_scan.status
-                : "None"}
+                : displaySummary?.latest_scan?.status ?? "None"}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Primary Telemetry Row: 2/3 Main Chart + 1/3 Ranked Outcomes Breakdown */}
+      {/* Primary Telemetry Row: 2/3 Multi-View Chart + 1/3 Outcomes */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <section className="lg:col-span-2 ck-panel rounded-[14px] p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
@@ -543,13 +750,15 @@ export function DashboardPage() {
                   ? "Affected AWS services"
                   : chartView === "severity"
                   ? "Failures by severity"
-                  : "Posture score trend"}
+                  : chartView === "regions"
+                  ? "Failures by AWS region"
+                  : "Posture score & failure trend"}
               </Heading>
               <Text size="xsm" color="secondary">
                 {chartView === "trend"
-                  ? "Completed audit score trajectory across recent scans"
+                  ? "Score trajectory vs failed findings count across completed audits"
                   : isPreviewMode
-                  ? "Sample Prowler failure distribution across AWS services"
+                  ? "Sample OCSF distribution across services, severity tiers, and regions"
                   : "Click any bar to inspect matching findings"}
               </Text>
             </div>
@@ -562,6 +771,7 @@ export function DashboardPage() {
             >
               <SegmentedControlItem value="services" label="Services" />
               <SegmentedControlItem value="severity" label="Severity" />
+              <SegmentedControlItem value="regions" label="Regions" />
               <SegmentedControlItem value="trend" label="Trend" />
             </SegmentedControl>
           </div>
@@ -578,18 +788,14 @@ export function DashboardPage() {
                 trendData.length > 0 ? (
                   <div className="h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={trendData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                      <ComposedChart data={trendData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                         <defs>
                           <linearGradient id="ckTrendArea" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor={accentColor} stopOpacity={0.22} />
                             <stop offset="100%" stopColor={accentColor} stopOpacity={0.01} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          vertical={false}
-                          stroke="var(--color-border)"
-                        />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
                         <XAxis
                           dataKey="id"
                           stroke={axisTickColor}
@@ -598,22 +804,44 @@ export function DashboardPage() {
                           tickLine={false}
                         />
                         <YAxis
+                          yAxisId="left"
                           domain={[0, 100]}
                           stroke={axisTickColor}
                           tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
                           axisLine={false}
                           tickLine={false}
                         />
-                        <Tooltip content={<ChartTooltip unit="%" />} />
+                        <YAxis
+                          yAxisId="right"
+                          orientation="right"
+                          allowDecimals={false}
+                          stroke={axisTickColor}
+                          tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip content={<ChartTooltip unit="" />} />
                         <Area
+                          yAxisId="left"
                           type="monotone"
                           dataKey="score"
+                          name="Score %"
                           stroke={accentColor}
                           strokeWidth={2}
                           fill="url(#ckTrendArea)"
                           animationDuration={550}
                         />
-                      </AreaChart>
+                        <Line
+                          yAxisId="right"
+                          type="monotone"
+                          dataKey="failed"
+                          name="Failed checks"
+                          stroke="#e5484d"
+                          strokeWidth={2}
+                          dot={{ r: 3.5, fill: "#e5484d" }}
+                          animationDuration={550}
+                        />
+                      </ComposedChart>
                     </ResponsiveContainer>
                   </div>
                 ) : (
@@ -624,15 +852,8 @@ export function DashboardPage() {
               ) : displaySummary?.latest_scan && activeChartData.length > 0 ? (
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={activeChartData}
-                      margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                    >
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke="var(--color-border)"
-                      />
+                    <BarChart data={activeChartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
                       <XAxis
                         dataKey="name"
                         stroke={axisTickColor}
@@ -659,7 +880,12 @@ export function DashboardPage() {
                         className={isPreviewMode ? "" : "cursor-pointer"}
                         onClick={(entry) => {
                           if (isPreviewMode || !entry?.name) return;
-                          const param = chartView === "services" ? "service" : "severity";
+                          const param =
+                            chartView === "services"
+                              ? "service"
+                              : chartView === "regions"
+                              ? "region"
+                              : "severity";
                           navigate(`/findings?${param}=${encodeURIComponent(String(entry.name))}`);
                         }}
                       >
@@ -679,7 +905,7 @@ export function DashboardPage() {
                 </div>
               ) : (
                 <div className="h-72 flex items-center justify-center text-sm text-[var(--color-text-secondary)]">
-                  Run a scan to inspect service and severity telemetry.
+                  Run a scan to inspect service, severity, and regional telemetry.
                 </div>
               )}
             </motion.div>
@@ -751,6 +977,226 @@ export function DashboardPage() {
         </section>
       </div>
 
+      {/* Secondary Analytics Row: Workflow Donut + Compliance Coverage + FinOps Waste Categories + Scan Metadata */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Workflow Triage Donut + Compliance Frameworks */}
+        <section className="ck-panel rounded-[14px] p-5 space-y-5">
+          <div>
+            <Heading level={2} weight="medium">
+              Triage workflow & compliance
+            </Heading>
+            <Text size="xsm" color="secondary">
+              Remediation state on failing checks and impacted benchmark frameworks
+            </Text>
+          </div>
+
+          {workflowDonutData.length > 0 ? (
+            <div className="flex items-center gap-4">
+              <div className="h-36 w-36 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={workflowDonutData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={38}
+                      outerRadius={60}
+                      paddingAngle={3}
+                    >
+                      {workflowDonutData.map((item) => (
+                        <Cell key={item.rawKey} fill={item.fill} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip unit="findings" />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 space-y-2 text-xs">
+                {workflowDonutData.map((item) => (
+                  <button
+                    key={item.rawKey}
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        isPreviewMode ? "/accounts" : `/findings?workflow_status=${item.rawKey}`
+                      )
+                    }
+                    className="w-full flex items-center justify-between hover:text-[var(--color-text-primary)] text-[var(--color-text-secondary)] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: item.fill }}
+                        aria-hidden="true"
+                      />
+                      <span>{item.name}</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-[var(--color-text-primary)]">
+                      {item.value}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="py-4 text-xs text-[var(--color-text-secondary)]">
+              No failing findings awaiting triage on the selected scan.
+            </div>
+          )}
+
+          {complianceBuckets.length > 0 && (
+            <div className="pt-3 border-t border-[var(--color-border)] space-y-2.5">
+              <div className="text-xs font-medium text-[var(--color-text-secondary)]">
+                Impacted compliance frameworks
+              </div>
+              {complianceBuckets.map((comp) => (
+                <div key={comp.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono text-[var(--color-text-primary)]">{comp.name}</span>
+                    <span className="font-mono tabular-nums text-[var(--color-text-secondary)]">
+                      {comp.count} failed checks
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--color-track)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.round((comp.count / maxComplianceCount) * 100)}%`,
+                        backgroundColor: accentColor,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* FinOps Waste Savings Chart */}
+        <section className="ck-panel rounded-[14px] p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <Heading level={2} weight="medium">
+                FinOps waste breakdown
+              </Heading>
+              <Text size="xsm" color="secondary">
+                {finopsSummary
+                  ? `Heuristic ~$${finopsSummary.estimated_monthly_savings_usd.toFixed(2)}/mo · Tag compliance ${finopsSummary.tag_compliance_percent ?? 100}%`
+                  : "Enable FinOps during scan or open FinOps Explorer"}
+              </Text>
+            </div>
+            <Link
+              href="/finops"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("/finops");
+              }}
+            >
+              Details
+            </Link>
+          </div>
+
+          {finopsCategorySeries.length > 0 ? (
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={finopsCategorySeries}
+                  layout="vertical"
+                  margin={{ top: 4, right: 12, left: 10, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--color-border)" />
+                  <XAxis
+                    type="number"
+                    stroke={axisTickColor}
+                    tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={102}
+                    stroke={axisTickColor}
+                    tick={{ fill: axisTickColor, fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--color-overlay-hover)" }}
+                    content={<ChartTooltip unit="USD/mo" />}
+                  />
+                  <Bar
+                    dataKey="savings"
+                    fill="#10b981"
+                    radius={[0, 6, 6, 0]}
+                    maxBarSize={24}
+                    animationDuration={500}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-52 flex items-center justify-center text-xs text-[var(--color-text-secondary)]">
+              No FinOps report attached to latest scan. Visit FinOps explorer for offline or live audit.
+            </div>
+          )}
+
+          <div className="text-[11px] text-[var(--color-text-secondary)] border-t border-[var(--color-border)] pt-2.5">
+            {finopsSummary?.estimate_disclaimer ??
+              "Savings use heuristic on-demand reference rates; verify against AWS Cost Explorer."}
+          </div>
+        </section>
+
+        {/* Audit Execution Metadata Card */}
+        <section className="ck-panel rounded-[14px] p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <Heading level={2} weight="medium">
+                Scan telemetry metadata
+              </Heading>
+              <Text size="xsm" color="secondary">
+                Scanner runtime, scoring weights, and coverage footprint
+              </Text>
+            </div>
+            <ShieldCheck size={18} strokeWidth={1.5} className="text-[var(--color-icon-accent)]" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="ck-well rounded-[8px] p-3">
+              <div className="text-[var(--color-text-secondary)]">Runner exit code</div>
+              <div className="mt-1 font-mono text-[var(--color-text-primary)]">
+                {meta?.exit_code_meaning ?? "Pending"}
+              </div>
+            </div>
+            <div className="ck-well rounded-[8px] p-3">
+              <div className="text-[var(--color-text-secondary)]">Evaluated weight</div>
+              <div className="mt-1 font-mono tabular-nums text-[var(--color-text-primary)]">
+                {meta?.evaluated_weight_total ?? 0} pts
+              </div>
+            </div>
+            <div className="ck-well rounded-[8px] p-3">
+              <div className="text-[var(--color-text-secondary)]">Coverage</div>
+              <div className="mt-1 font-mono tabular-nums text-[var(--color-text-primary)]">
+                {meta?.services_count ?? 0} svcs · {meta?.regions_count ?? 0} regions
+              </div>
+            </div>
+            <div className="ck-well rounded-[8px] p-3">
+              <div className="text-[var(--color-text-secondary)]">FinOps scope</div>
+              <div className="mt-1 font-mono uppercase text-[var(--color-text-primary)]">
+                {meta?.finops_mode ?? "off"}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-2.5 text-xs space-y-1">
+            <div className="font-medium text-[var(--color-text-primary)]">Score weights</div>
+            <div className="font-mono text-[11px] text-[var(--color-text-secondary)]">
+              Critical 10 · High 6 · Medium 3 · Low 1 · Excludes Info/Manual/Muted
+            </div>
+          </div>
+        </section>
+      </div>
+
       {/* Recent Scans Table */}
       <section className="ck-panel rounded-[14px] overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
@@ -774,7 +1220,7 @@ export function DashboardPage() {
         </div>
 
         <Table
-          data={summary?.recent_scans ?? []}
+          data={displaySummary?.recent_scans ?? []}
           columns={scanColumns}
           idKey="id"
           density="balanced"
@@ -784,13 +1230,22 @@ export function DashboardPage() {
               <Text size="sm" color="secondary">
                 No scans recorded in your workspace yet.
               </Text>
-              <Button
-                label="Configure AWS account"
-                variant="secondary"
-                size="sm"
-                icon={<Cloud size={14} strokeWidth={1.5} aria-hidden="true" />}
-                onClick={() => navigate("/accounts")}
-              />
+              <div className="flex items-center gap-2">
+                <Button
+                  label="Load sample workspace"
+                  variant="secondary"
+                  size="sm"
+                  icon={<Database size={14} strokeWidth={1.5} aria-hidden="true" />}
+                  onClick={() => void handleSeedSampleWorkspace()}
+                />
+                <Button
+                  label="Configure AWS account"
+                  variant="primary"
+                  size="sm"
+                  icon={<Cloud size={14} strokeWidth={1.5} aria-hidden="true" />}
+                  onClick={() => navigate("/accounts")}
+                />
+              </div>
             </div>
           }
         />

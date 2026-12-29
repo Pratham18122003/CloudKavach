@@ -41,6 +41,9 @@ export function FindingsPage() {
   const scanId = searchParams.get("scan_id") ?? "";
 
   const [offset, setOffset] = useState(0);
+  const [debouncedQ, setDebouncedQ] = useState(q);
+  const [debouncedService, setDebouncedService] = useState(service);
+  const [debouncedRegion, setDebouncedRegion] = useState(region);
   const [items, setItems] = useState<FindingSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -54,44 +57,74 @@ export function FindingsPage() {
   const [copiedField, setCopiedField] = useState<"arn" | "check" | null>(null);
 
   useEffect(() => {
-    setQ(searchParams.get("q") ?? "");
+    const nextQ = searchParams.get("q") ?? "";
+    const nextService = searchParams.get("service") ?? "";
+    const nextRegion = searchParams.get("region") ?? "";
+    setQ(nextQ);
+    setDebouncedQ(nextQ);
     setSeverity(searchParams.get("severity") ?? "");
     setStatusCode(searchParams.get("status_code") ?? "");
     setWorkflowStatus(searchParams.get("workflow_status") ?? "");
-    setService(searchParams.get("service") ?? "");
-    setRegion(searchParams.get("region") ?? "");
+    setService(nextService);
+    setDebouncedService(nextService);
+    setRegion(nextRegion);
+    setDebouncedRegion(nextRegion);
     setOffset(0);
   }, [searchParams]);
 
-  const loadFindings = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const resp = await api.listFindings({
-        q: q.trim() || undefined,
-        scan_id: scanId || undefined,
-        severity: severity || undefined,
-        status_code: statusCode || undefined,
-        workflow_status: workflowStatus || undefined,
-        service: service.trim() || undefined,
-        region: region.trim() || undefined,
-        limit: PAGE_SIZE,
-        offset,
-      });
-      setItems(resp.items);
-      setTotal(resp.total);
-      setSelectedIds([]);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load findings.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQ(q);
+      setDebouncedService(service);
+      setDebouncedRegion(region);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [q, service, region]);
 
   useEffect(() => {
-    void loadFindings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, severity, statusCode, workflowStatus, service, region, scanId, offset]);
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    api
+      .listFindings(
+        {
+          q: debouncedQ.trim() || undefined,
+          scan_id: scanId || undefined,
+          severity: severity || undefined,
+          status_code: statusCode || undefined,
+          workflow_status: workflowStatus || undefined,
+          service: debouncedService.trim() || undefined,
+          region: debouncedRegion.trim() || undefined,
+          limit: PAGE_SIZE,
+          offset,
+        },
+        controller.signal
+      )
+      .then((resp) => {
+        setItems(resp.items);
+        setTotal(resp.total);
+        setSelectedIds([]);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof ApiError ? err.message : "Failed to load findings.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [
+    debouncedQ,
+    severity,
+    statusCode,
+    workflowStatus,
+    debouncedService,
+    debouncedRegion,
+    scanId,
+    offset,
+  ]);
 
   const handleWorkflowChange = async (findingId: string, nextStatus: WorkflowStatus) => {
     setUpdatingStatus(true);

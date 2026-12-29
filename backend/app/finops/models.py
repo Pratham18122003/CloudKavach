@@ -55,6 +55,11 @@ class FinOpsSummary(BaseModel):
     total_findings: int = 0
     by_category: dict[str, int] = Field(default_factory=dict)
     by_severity: dict[str, int] = Field(default_factory=dict)
+    by_region: dict[str, int] = Field(default_factory=dict)
+    savings_by_category: dict[str, float] = Field(default_factory=dict)
+    savings_by_region: dict[str, float] = Field(default_factory=dict)
+    resources_scanned: dict[str, int] = Field(default_factory=dict)
+    tag_compliance_percent: float = 100.0
     estimated_monthly_savings_usd: float = 0.0
     estimated_annual_savings_usd: float = 0.0
     is_heuristic_estimate: Literal[True] = True
@@ -71,3 +76,4 @@ class FinOpsScanResult(BaseModel):
     summary: FinOpsSummary = Field(default_factory=FinOpsSummary)
     findings: list[FinOpsFinding] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    scan_metadata: dict[str, Any] = Field(default_factory=dict)

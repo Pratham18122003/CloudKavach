@@ -112,6 +112,19 @@ def test_finops_mock_scan_detects_all_waste_categories_and_thresholds() -> None:
     )
     assert strict_res.summary.by_category["stale_snapshot"] == 2
     assert strict_res.summary.by_category["idle_ec2"] == 1
+    assert strict_res.summary.resources_scanned["total"] == 7
+    assert 0.0 <= strict_res.summary.tag_compliance_percent <= 100.0
+    assert strict_res.scan_metadata["pricing_reference"] == "aws-on-demand-heuristic-v1"
+
+    # Multi-region mock breakdown populates regional and category savings metadata
+    multi_res = run_finops_scan(
+        mode="mock",
+        config=FinOpsConfig(regions=["us-east-1", "us-west-2", "ap-south-1"]),
+    )
+    assert set(multi_res.summary.by_region.keys()) == {"us-east-1", "us-west-2", "ap-south-1"}
+    assert sum(multi_res.summary.savings_by_region.values()) == pytest.approx(
+        multi_res.summary.estimated_monthly_savings_usd, abs=0.05
+    )
 
 
 def test_finops_partial_permission_errors_degrade_gracefully() -> None:

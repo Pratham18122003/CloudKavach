@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections import Counter
+import time
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
@@ -83,6 +84,24 @@ class FinOpsScanner:
             vol_type = str(vol.get("VolumeType") or "gp2").lower()
             size_gb = int(vol.get("Size") or 0)
             tags = _tags_to_dict(vol.get("Tags"))
+            az = vol.get("AvailabilityZone")
+            encrypted = bool(vol.get("Encrypted", False))
+            create_dt = vol.get("CreateTime")
+            vol_age_days = (
+                max(
+                    0,
+                    (
+                        ref_now
+                        - (
+                            create_dt.replace(tzinfo=timezone.utc)
+                            if create_dt.tzinfo is None
+                            else create_dt
+                        )
+                    ).days,
+                )
+                if isinstance(create_dt, datetime)
+                else None
+            )
 
             if state == "available" and not vol.get("Attachments"):
                 est_savings = round(size_gb * _GP2_PRICE_PER_GB_MO, 2)
@@ -102,12 +121,26 @@ class FinOpsScanner:
                         remediation="Snapshot if needed for retention, then delete unattached EBS volume.",
                         estimated_monthly_savings_usd=est_savings,
                         tags=tags,
-                        metadata={"volume_type": vol_type, "size_gib": size_gb, "state": state},
+                        metadata={
+                            "resource_type": "ebs_volume",
+                            "resource_name": tags.get("Name"),
+                            "availability_zone": az,
+                            "encrypted": encrypted,
+                            "volume_type": vol_type,
+                            "size_gib": size_gb,
+                            "state": state,
+                            "age_days": vol_age_days,
+                            "current_monthly_usd": est_savings,
+                            "target_monthly_usd": 0.0,
+                            "estimated_annual_savings_usd": round(est_savings * 12.0, 2),
+                        },
                     )
                 )
 
             if vol_type == "gp2" and size_gb > 0:
-                delta_savings = round(size_gb * (_GP2_PRICE_PER_GB_MO - _GP3_PRICE_PER_GB_MO), 2)
+                current_cost = round(size_gb * _GP2_PRICE_PER_GB_MO, 2)
+                target_cost = round(size_gb * _GP3_PRICE_PER_GB_MO, 2)
+                delta_savings = round(current_cost - target_cost, 2)
                 findings.append(
                     FinOpsFinding(
                         check_id="finops_ebs_gp2_migration",
@@ -124,7 +157,19 @@ class FinOpsScanner:
                         remediation="Modify volume type from gp2 to gp3 during an approved maintenance window.",
                         estimated_monthly_savings_usd=delta_savings,
                         tags=tags,
-                        metadata={"volume_type": vol_type, "size_gib": size_gb},
+                        metadata={
+                            "resource_type": "ebs_volume",
+                            "resource_name": tags.get("Name"),
+                            "availability_zone": az,
+                            "encrypted": encrypted,
+                            "volume_type": vol_type,
+                            "target_volume_type": "gp3",
+                            "size_gib": size_gb,
+                            "iops": vol.get("Iops"),
+                            "current_monthly_usd": current_cost,
+                            "target_monthly_usd": target_cost,
+                            "estimated_annual_savings_usd": round(delta_savings * 12.0, 2),
+                        },
                     )
                 )
 
@@ -145,7 +190,13 @@ class FinOpsScanner:
                         remediation=f"Apply standardized cost-allocation tags ({', '.join(required_tags)}).",
                         estimated_monthly_savings_usd=0.0,
                         tags=tags,
-                        metadata={"resource_type": "ebs_volume", "missing_tags": missing},
+                        metadata={
+                            "resource_type": "ebs_volume",
+                            "resource_name": tags.get("Name"),
+                            "availability_zone": az,
+                            "size_gib": size_gb,
+                            "missing_tags": missing,
+                        },
                     )
                 )
 
@@ -155,6 +206,7 @@ class FinOpsScanner:
             size_gb = int(snap.get("VolumeSize") or 0)
             start_time = snap.get("StartTime")
             tags = _tags_to_dict(snap.get("Tags"))
+            encrypted = bool(snap.get("Encrypted", False))
 
             if isinstance(start_time, datetime):
                 snap_dt = (
@@ -181,7 +233,16 @@ class FinOpsScanner:
                             remediation="Verify AMI/compliance retention policy and prune obsolete snapshots via DLM.",
                             estimated_monthly_savings_usd=est_savings,
                             tags=tags,
-                            metadata={"age_days": age_days, "size_gib": size_gb},
+                            metadata={
+                                "resource_type": "ebs_snapshot",
+                                "description": snap.get("Description"),
+                                "encrypted": encrypted,
+                                "age_days": age_days,
+                                "size_gib": size_gb,
+                                "current_monthly_usd": est_savings,
+                                "target_monthly_usd": 0.0,
+                                "estimated_annual_savings_usd": round(est_savings * 12.0, 2),
+                            },
                         )
                     )
 
@@ -202,7 +263,12 @@ class FinOpsScanner:
                         remediation=f"Apply cost-allocation tags ({', '.join(required_tags)}) to snapshots.",
                         estimated_monthly_savings_usd=0.0,
                         tags=tags,
-                        metadata={"resource_type": "ebs_snapshot", "missing_tags": missing},
+                        metadata={
+                            "resource_type": "ebs_snapshot",
+                            "description": snap.get("Description"),
+                            "size_gib": size_gb,
+                            "missing_tags": missing,
+                        },
                     )
                 )
 
@@ -212,6 +278,7 @@ class FinOpsScanner:
             state_name = str((inst.get("State") or {}).get("Name") or "").lower()
             tags = _tags_to_dict(inst.get("Tags"))
             avg_cpu = inst.get("avg_cpu_percent")
+            az = inst.get("AvailabilityZone") or (inst.get("Placement") or {}).get("AvailabilityZone")
 
             if (
                 state_name == "running"
@@ -238,9 +305,15 @@ class FinOpsScanner:
                         estimated_monthly_savings_usd=est_savings,
                         tags=tags,
                         metadata={
+                            "resource_type": "ec2_instance",
+                            "resource_name": tags.get("Name"),
+                            "availability_zone": az,
                             "instance_type": inst_type,
                             "avg_cpu_percent": round(float(avg_cpu), 2),
                             "lookback_days": self.config.ec2_lookback_days,
+                            "current_monthly_usd": round(monthly_ref, 2),
+                            "target_monthly_usd": round(monthly_ref - est_savings, 2),
+                            "estimated_annual_savings_usd": round(est_savings * 12.0, 2),
                         },
                     )
                 )
@@ -262,7 +335,13 @@ class FinOpsScanner:
                         remediation=f"Tag instance with required keys ({', '.join(required_tags)}).",
                         estimated_monthly_savings_usd=0.0,
                         tags=tags,
-                        metadata={"resource_type": "ec2_instance", "missing_tags": missing},
+                        metadata={
+                            "resource_type": "ec2_instance",
+                            "resource_name": tags.get("Name"),
+                            "availability_zone": az,
+                            "instance_type": inst_type,
+                            "missing_tags": missing,
+                        },
                     )
                 )
 
@@ -307,13 +386,13 @@ class FinOpsScanner:
         session = boto3.Session(region_name=region)
         return session, None, warnings
 
-    def _scan_aws_region(
+    def _collect_aws_region_inventory(
         self,
         session: boto3.Session,
         *,
         region: str,
         now: datetime,
-    ) -> tuple[list[FinOpsFinding], list[str]]:
+    ) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
         warnings: list[str] = []
         ec2 = session.client("ec2", region_name=region, config=_BOTO_CONFIG)
         cw = session.client("cloudwatch", region_name=region, config=_BOTO_CONFIG)
@@ -326,13 +405,17 @@ class FinOpsScanner:
             for page in ec2.get_paginator("describe_volumes").paginate():
                 volumes.extend(page.get("Volumes", []))
         except ClientError as exc:
-            warnings.append(f"[{region}] ec2:DescribeVolumes failed ({exc.response.get('Error', {}).get('Code', 'ClientError')}).")
+            warnings.append(
+                f"[{region}] ec2:DescribeVolumes failed ({exc.response.get('Error', {}).get('Code', 'ClientError')})."
+            )
 
         try:
             for page in ec2.get_paginator("describe_snapshots").paginate(OwnerIds=["self"]):
                 snapshots.extend(page.get("Snapshots", []))
         except ClientError as exc:
-            warnings.append(f"[{region}] ec2:DescribeSnapshots failed ({exc.response.get('Error', {}).get('Code', 'ClientError')}).")
+            warnings.append(
+                f"[{region}] ec2:DescribeSnapshots failed ({exc.response.get('Error', {}).get('Code', 'ClientError')})."
+            )
 
         try:
             for page in ec2.get_paginator("describe_instances").paginate():
@@ -362,13 +445,25 @@ class FinOpsScanner:
                                 )
                         instances.append(inst_copy)
         except ClientError as exc:
-            warnings.append(f"[{region}] ec2:DescribeInstances failed ({exc.response.get('Error', {}).get('Code', 'ClientError')}).")
+            warnings.append(
+                f"[{region}] ec2:DescribeInstances failed ({exc.response.get('Error', {}).get('Code', 'ClientError')})."
+            )
 
+        return {"volumes": volumes, "snapshots": snapshots, "instances": instances}, warnings
+
+    def _scan_aws_region(
+        self,
+        session: boto3.Session,
+        *,
+        region: str,
+        now: datetime,
+    ) -> tuple[list[FinOpsFinding], list[str]]:
+        inv, warnings = self._collect_aws_region_inventory(session, region=region, now=now)
         return (
             self.evaluate_inventory(
-                volumes=volumes,
-                snapshots=snapshots,
-                instances=instances,
+                volumes=inv["volumes"],
+                snapshots=inv["snapshots"],
+                instances=inv["instances"],
                 region=region,
                 now=now,
             ),
@@ -386,16 +481,23 @@ class FinOpsScanner:
         now: datetime | None = None,
     ) -> FinOpsScanResult:
         """Execute FinOps waste detection in offline mock mode or read-only AWS mode."""
+        started = time.perf_counter()
         ref_now = now or datetime.now(timezone.utc)
-        regions = self.config.regions or ["us-east-1"]
+        regions = list(dict.fromkeys(self.config.regions or ["us-east-1"]))
         all_findings: list[FinOpsFinding] = []
         warnings: list[str] = []
         account_id: str | None = None
+        vol_count = 0
+        snap_count = 0
+        inst_count = 0
 
         if mode == "mock":
             for reg in regions:
                 snap = get_mock_aws_snapshot(region=reg, now=ref_now)
                 account_id = str(snap.get("account_id") or "111122223333")
+                vol_count += len(snap["volumes"])
+                snap_count += len(snap["snapshots"])
+                inst_count += len(snap["instances"])
                 all_findings.extend(
                     self.evaluate_inventory(
                         volumes=snap["volumes"],
@@ -416,23 +518,64 @@ class FinOpsScanner:
                 )
                 warnings.extend(session_warnings)
                 for reg in regions:
-                    reg_findings, reg_warnings = self._scan_aws_region(session, region=reg, now=ref_now)
-                    all_findings.extend(reg_findings)
+                    inv, reg_warnings = self._collect_aws_region_inventory(
+                        session, region=reg, now=ref_now
+                    )
+                    vol_count += len(inv["volumes"])
+                    snap_count += len(inv["snapshots"])
+                    inst_count += len(inv["instances"])
+                    all_findings.extend(
+                        self.evaluate_inventory(
+                            volumes=inv["volumes"],
+                            snapshots=inv["snapshots"],
+                            instances=inv["instances"],
+                            region=reg,
+                            now=ref_now,
+                        )
+                    )
                     warnings.extend(reg_warnings)
             except (ProfileNotFound, NoCredentialsError, ClientError, BotoCoreError) as exc:
                 warnings.append(f"AWS FinOps scan skipped/partial due to {exc.__class__.__name__}.")
+
+        savings_by_category: dict[str, float] = defaultdict(float)
+        savings_by_region: dict[str, float] = defaultdict(float)
+        untagged_resources: set[str] = set()
+
+        for item in all_findings:
+            savings_by_category[item.category] += item.estimated_monthly_savings_usd
+            savings_by_region[item.region] += item.estimated_monthly_savings_usd
+            if item.category == "missing_tags":
+                untagged_resources.add(f"{item.region}:{item.resource_id}")
+
+        total_resources = vol_count + snap_count + inst_count
+        tag_compliance = (
+            round(max(0.0, (total_resources - len(untagged_resources)) / total_resources * 100.0), 1)
+            if total_resources > 0
+            else 100.0
+        )
 
         monthly_total = round(sum(f.estimated_monthly_savings_usd for f in all_findings), 2)
         summary = FinOpsSummary(
             total_findings=len(all_findings),
             by_category=dict(Counter(f.category for f in all_findings)),
             by_severity=dict(Counter(f.severity for f in all_findings)),
+            by_region=dict(Counter(f.region for f in all_findings)),
+            savings_by_category={k: round(v, 2) for k, v in sorted(savings_by_category.items())},
+            savings_by_region={k: round(v, 2) for k, v in sorted(savings_by_region.items())},
+            resources_scanned={
+                "volumes": vol_count,
+                "snapshots": snap_count,
+                "instances": inst_count,
+                "total": total_resources,
+            },
+            tag_compliance_percent=tag_compliance,
             estimated_monthly_savings_usd=monthly_total,
             estimated_annual_savings_usd=round(monthly_total * 12.0, 2),
             is_heuristic_estimate=True,
             estimate_disclaimer=ESTIMATE_DISCLAIMER,
         )
 
+        duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
         return FinOpsScanResult(
             mode=mode,
             account_id=account_id,
@@ -441,6 +584,16 @@ class FinOpsScanner:
             summary=summary,
             findings=all_findings,
             warnings=warnings,
+            scan_metadata={
+                "duration_ms": duration_ms,
+                "pricing_reference": "aws-on-demand-heuristic-v1",
+                "thresholds": {
+                    "snapshot_stale_days": self.config.snapshot_stale_days,
+                    "ec2_idle_cpu_threshold": self.config.ec2_idle_cpu_threshold,
+                    "ec2_lookback_days": self.config.ec2_lookback_days,
+                    "required_tags": self.config.required_tags,
+                },
+            },
         )
 
 

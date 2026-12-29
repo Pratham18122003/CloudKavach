@@ -45,16 +45,31 @@ export interface FinOpsFinding {
   remediation: string;
   estimated_monthly_savings_usd: number;
   is_heuristic_estimate: true;
+  tags?: Record<string, string>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface FinOpsSummary {
   total_findings: number;
   by_category: Record<string, number>;
   by_severity: Record<string, number>;
+  by_region?: Record<string, number>;
+  savings_by_category?: Record<string, number>;
+  savings_by_region?: Record<string, number>;
+  resources_scanned?: {
+    volumes?: number;
+    snapshots?: number;
+    instances?: number;
+    total?: number;
+  };
+  tag_compliance_percent?: number;
   estimated_monthly_savings_usd: number;
   estimated_annual_savings_usd: number;
   is_heuristic_estimate: true;
   estimate_disclaimer: string;
+  mode?: "mock" | "aws";
+  regions_scanned?: string[];
+  scan_id?: string;
 }
 
 export interface FinOpsScanResult {
@@ -65,6 +80,16 @@ export interface FinOpsScanResult {
   summary: FinOpsSummary;
   findings: FinOpsFinding[];
   warnings: string[];
+  scan_metadata?: {
+    duration_ms?: number;
+    pricing_reference?: string;
+    thresholds?: {
+      snapshot_stale_days?: number;
+      ec2_idle_cpu_threshold?: number;
+      ec2_lookback_days?: number;
+      required_tags?: string[];
+    };
+  };
 }
 
 export type ScanRecord = {
@@ -148,6 +173,21 @@ export interface DashboardSummary {
   severity_breakdown: ChartBucket[];
   status_breakdown: ChartBucket[];
   service_breakdown: ChartBucket[];
+  region_breakdown?: ChartBucket[];
+  workflow_breakdown?: ChartBucket[];
+  compliance_breakdown?: ChartBucket[];
+  finops_summary?: FinOpsSummary | null;
+  scan_metadata?: {
+    is_sample_preview?: boolean;
+    duration_seconds?: number | null;
+    exit_code_meaning?: string;
+    score_weights?: Record<string, number>;
+    evaluated_weight_total?: number;
+    custom_checks_enabled?: boolean;
+    finops_mode?: string;
+    services_count?: number;
+    regions_count?: number;
+  };
   recent_scans: ScanRecord[];
   available_services: string[];
   available_regions: string[];

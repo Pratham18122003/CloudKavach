@@ -72,7 +72,7 @@ class ChartBucket(BaseModel):
 
 
 class DashboardSummaryResponse(BaseModel):
-    """Dashboard metrics, chart series, and recent scans scoped to the authenticated user."""
+    """Dashboard metrics, chart series, FinOps summary, and scan metadata scoped to user."""
 
     total_accounts: int
     total_scans: int
@@ -83,6 +83,11 @@ class DashboardSummaryResponse(BaseModel):
     severity_breakdown: list[ChartBucket]
     status_breakdown: list[ChartBucket]
     service_breakdown: list[ChartBucket]
+    region_breakdown: list[ChartBucket] = []
+    workflow_breakdown: list[ChartBucket] = []
+    compliance_breakdown: list[ChartBucket] = []
+    finops_summary: dict[str, Any] | None = None
+    scan_metadata: dict[str, Any] = {}
     recent_scans: list[ScanResponse]
     available_services: list[str]
     available_regions: list[str]

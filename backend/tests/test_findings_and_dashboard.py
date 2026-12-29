@@ -166,3 +166,29 @@ def test_dashboard_and_findings_search_filter_detail_and_isolation(
     assert sev_resp.headers.get("Cache-Control") == "no-store"
     sorted_severities = [item["severity"] for item in sev_resp.json()["items"]]
     assert sorted_severities[0] == "Critical"
+
+    # Enriched dashboard metadata and regional/workflow/compliance charts
+    assert dash["region_breakdown"] == [{"name": "us-east-1", "count": 1}]
+    assert {b["name"]: b["count"] for b in dash["workflow_breakdown"]}["open"] == 1
+    assert dash["compliance_breakdown"] == [{"name": "CIS-3.0", "count": 1}]
+    assert dash["scan_metadata"]["is_sample_preview"] is False
+    assert dash["scan_metadata"]["exit_code_meaning"].startswith("3")
+
+    # Offline sample preview + idempotent sample workspace seeding for user B
+    sample_preview = client.get("/api/dashboard/sample", headers=headers_b)
+    assert sample_preview.status_code == 200
+    preview_body = sample_preview.json()
+    assert preview_body["scan_metadata"]["is_sample_preview"] is True
+    assert preview_body["finops_summary"]["is_heuristic_estimate"] is True
+    assert len(preview_body["region_breakdown"]) >= 2
+
+    seeded = client.post("/api/dashboard/sample-workspace", headers=headers_b)
+    assert seeded.status_code == 201
+    seeded_body = seeded.json()
+    assert seeded_body["total_accounts"] == 1
+    assert seeded_body["total_scans"] == 2
+    assert seeded_body["finops_summary"]["total_findings"] >= 5
+    # Second call is idempotent without duplicating accounts
+    seeded_again = client.post("/api/dashboard/sample-workspace", headers=headers_b)
+    assert seeded_again.status_code == 201
+    assert seeded_again.json()["total_accounts"] == 1

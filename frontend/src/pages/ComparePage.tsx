@@ -1,7 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Flame, ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -11,6 +20,7 @@ import { Table, pixel, proportional } from "@astryxdesign/core/Table";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { useTheme } from "@astryxdesign/core/theme";
 import { api, ApiError } from "../api/client";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { ScanStatusBadge, SeverityBadge, WorkflowStatusBadge } from "../components/Badges";
@@ -21,6 +31,8 @@ type BucketTab = "new" | "fixed" | "still_open";
 
 export function ComparePage() {
   const [searchParams] = useSearchParams();
+  const { token } = useTheme();
+  const axisTickColor = token("--color-text-secondary");
   const initialScanId = searchParams.get("scan_id") ?? "";
 
   const [scans, setScans] = useState<ScanRecord[]>([]);
@@ -91,6 +103,19 @@ export function ComparePage() {
     : rawItems;
 
   const delta = comparison?.score_delta ?? null;
+
+  const severityDiffChart = useMemo(() => {
+    if (!comparison) return [];
+    const tiers = ["Critical", "High", "Medium", "Low"];
+    return tiers
+      .map((sev) => ({
+        name: sev,
+        new: comparison.new.filter((i) => i.severity === sev).length,
+        fixed: comparison.fixed.filter((i) => i.severity === sev).length,
+        still_open: comparison.still_open.filter((i) => i.severity === sev).length,
+      }))
+      .filter((row) => row.new + row.fixed + row.still_open > 0);
+  }, [comparison]);
 
   const diffColumns = [
     {
@@ -316,6 +341,40 @@ export function ComparePage() {
           </div>
 
           <div className="ck-panel rounded-[14px] overflow-hidden">
+            {severityDiffChart.length > 0 && (
+              <div className="px-5 pt-4 pb-2 border-b border-[var(--color-border)] space-y-2">
+                <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
+                  <span>Drift by severity tier</span>
+                  <span className="font-mono">New (red) · Fixed (green) · Still open (amber)</span>
+                </div>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={severityDiffChart} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                      <XAxis
+                        dataKey="name"
+                        stroke={axisTickColor}
+                        tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        stroke={axisTickColor}
+                        tick={{ fill: axisTickColor, fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip />
+                      <Bar dataKey="new" name="New" fill="#e5484d" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                      <Bar dataKey="fixed" name="Fixed" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                      <Bar dataKey="still_open" name="Still open" fill="#d97706" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
             {/* Proportional Drift Summary Bar */}
             {comparison.counts.new + comparison.counts.fixed + comparison.counts.still_open > 0 && (
               <div className="px-5 pt-4 pb-1 space-y-1.5">

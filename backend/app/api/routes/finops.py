@@ -35,20 +35,27 @@ class FinOpsScanRequest(BaseModel):
 
 @router.get("/sample", response_model=FinOpsScanResult)
 def get_sample_finops_scan(
-    region: str = Query(default="us-east-1"),
+    region: str | None = Query(default=None),
+    regions: str | None = Query(default="us-east-1,us-west-2,ap-south-1"),
     snapshot_stale_days: int = Query(default=90, ge=1, le=3650),
     ec2_idle_cpu_threshold: float = Query(default=5.0, ge=0.1, le=100.0),
+    ec2_lookback_days: int = Query(default=14, ge=1, le=90),
     _current_user: User = Depends(get_current_user),
 ) -> FinOpsScanResult:
     """Return an offline sanitized FinOps waste audit (no AWS credentials required)."""
-    validated_region = validate_region_value(region)
+    raw_regions = (
+        [region]
+        if region
+        else [part.strip() for part in (regions or "us-east-1").split(",") if part.strip()]
+    )
+    validated_regions = [validate_region_value(r) for r in raw_regions[:10]] or ["us-east-1"]
     settings = get_settings()
     cfg = FinOpsConfig(
         snapshot_stale_days=snapshot_stale_days,
         ec2_idle_cpu_threshold=ec2_idle_cpu_threshold,
-        ec2_lookback_days=settings.finops_ec2_lookback_days,
+        ec2_lookback_days=ec2_lookback_days,
         required_tags=settings.finops_required_tags,
-        regions=[validated_region],
+        regions=validated_regions,
     )
     return run_finops_scan(mode="mock", config=cfg)
 
