@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.scan import ScanResponse
 
@@ -15,6 +15,21 @@ class FindingStatusUpdateRequest(BaseModel):
     """Payload to update a finding's triage/remediation workflow status."""
 
     workflow_status: Literal["open", "in_progress", "resolved", "accepted_risk"]
+
+
+class FindingBulkStatusUpdateRequest(BaseModel):
+    """Batch workflow status update across multiple owned findings."""
+
+    finding_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    workflow_status: Literal["open", "in_progress", "resolved", "accepted_risk"]
+
+
+class FindingBulkStatusUpdateResponse(BaseModel):
+    """Summary returned after batch updating findings."""
+
+    updated_count: int
+    workflow_status: Literal["open", "in_progress", "resolved", "accepted_risk"]
+    finding_ids: list[uuid.UUID]
 
 
 class FindingSummaryResponse(BaseModel):

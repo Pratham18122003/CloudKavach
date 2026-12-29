@@ -219,6 +219,16 @@ export const api = {
     });
   },
 
+  bulkUpdateFindingsStatus(
+    findingIds: string[],
+    workflowStatus: WorkflowStatus
+  ): Promise<{ updated_count: number; workflow_status: WorkflowStatus; finding_ids: string[] }> {
+    return apiFetch("/findings/bulk", {
+      method: "PATCH",
+      body: JSON.stringify({ finding_ids: findingIds, workflow_status: workflowStatus }),
+    });
+  },
+
   compareScan(scanId: string, baselineScanId?: string): Promise<ScanComparisonResponse> {
     const qs = new URLSearchParams();
     if (baselineScanId) qs.set("baseline_scan_id", baselineScanId);

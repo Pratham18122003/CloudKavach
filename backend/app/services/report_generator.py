@@ -287,17 +287,20 @@ def generate_pdf_report(
         story.append(Paragraph(disclaimer, subtitle_style))
         est_mo = float(finops_summary.get("estimated_monthly_savings_usd") or 0.0)
         est_yr = float(finops_summary.get("estimated_annual_savings_usd") or 0.0)
+        tag_pct = finops_summary.get("tag_compliance_percent")
+        tag_display = f"{float(tag_pct):.1f}%" if tag_pct is not None else "N/A"
         fin_sum_table = Table(
             [
-                ["FinOps Findings", "Est. Monthly Savings", "Est. Annual Savings", "Mode"],
+                ["FinOps Findings", "Est. Monthly Savings", "Est. Annual Savings", "Tag Compliance", "Mode"],
                 [
                     str(len(finops_findings)),
                     f"~${est_mo:.2f}/mo",
                     f"~${est_yr:.2f}/yr",
+                    tag_display,
                     escape(str(finops_data.get("mode") or "mock")),
                 ],
             ],
-            colWidths=[1.75 * inch] * 4,
+            colWidths=[1.35 * inch, 1.55 * inch, 1.55 * inch, 1.35 * inch, 1.2 * inch],
         )
         fin_sum_table.setStyle(
             TableStyle(
@@ -318,12 +321,13 @@ def generate_pdf_report(
             fin_rows: list[list[object]] = [["Severity", "Category", "Resource", "Est. Savings", "Recommendation"]]
             for fin in finops_findings[:50]:
                 savings = float(fin.get("estimated_monthly_savings_usd") or 0.0)
+                savings_cell = f"~${savings:.2f}/mo" if savings > 0 else "Governance"
                 fin_rows.append(
                     [
                         Paragraph(escape(str(fin.get("severity") or "")), cell_style),
                         Paragraph(escape(str(fin.get("category") or "")), cell_style),
                         Paragraph(escape(str(fin.get("resource_id") or "")), cell_style),
-                        Paragraph(f"~${savings:.2f}/mo", cell_style),
+                        Paragraph(savings_cell, cell_style),
                         Paragraph(escape(str(fin.get("remediation") or "")[:200]), cell_style),
                     ]
                 )

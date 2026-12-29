@@ -103,7 +103,8 @@ class FinOpsScanner:
                 else None
             )
 
-            if state == "available" and not vol.get("Attachments"):
+            is_unattached = state == "available" and not vol.get("Attachments")
+            if is_unattached:
                 est_savings = round(size_gb * _GP2_PRICE_PER_GB_MO, 2)
                 findings.append(
                     FinOpsFinding(
@@ -137,7 +138,8 @@ class FinOpsScanner:
                     )
                 )
 
-            if vol_type == "gp2" and size_gb > 0:
+            # Avoid double-counting: only attached/in-use gp2 volumes are gp3 migration candidates.
+            if vol_type == "gp2" and size_gb > 0 and not is_unattached:
                 current_cost = round(size_gb * _GP2_PRICE_PER_GB_MO, 2)
                 target_cost = round(size_gb * _GP3_PRICE_PER_GB_MO, 2)
                 delta_savings = round(current_cost - target_cost, 2)
@@ -548,8 +550,10 @@ class FinOpsScanner:
                 untagged_resources.add(f"{item.region}:{item.resource_id}")
 
         total_resources = vol_count + snap_count + inst_count
+        untagged_count = len(untagged_resources)
+        tagged_count = max(0, total_resources - untagged_count)
         tag_compliance = (
-            round(max(0.0, (total_resources - len(untagged_resources)) / total_resources * 100.0), 1)
+            round((tagged_count / total_resources) * 100.0, 1)
             if total_resources > 0
             else 100.0
         )
@@ -568,6 +572,8 @@ class FinOpsScanner:
                 "instances": inst_count,
                 "total": total_resources,
             },
+            tagged_resources_count=tagged_count,
+            untagged_resources_count=untagged_count,
             tag_compliance_percent=tag_compliance,
             estimated_monthly_savings_usd=monthly_total,
             estimated_annual_savings_usd=round(monthly_total * 12.0, 2),

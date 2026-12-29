@@ -62,6 +62,8 @@ export interface FinOpsSummary {
     instances?: number;
     total?: number;
   };
+  tagged_resources_count?: number;
+  untagged_resources_count?: number;
   tag_compliance_percent?: number;
   estimated_monthly_savings_usd: number;
   estimated_annual_savings_usd: number;

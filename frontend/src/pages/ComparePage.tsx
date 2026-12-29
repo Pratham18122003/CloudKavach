@@ -365,10 +365,18 @@ export function ComparePage() {
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip />
-                      <Bar dataKey="new" name="New" fill="#e5484d" radius={[4, 4, 0, 0]} maxBarSize={26} />
-                      <Bar dataKey="fixed" name="Fixed" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={26} />
-                      <Bar dataKey="still_open" name="Still open" fill="#d97706" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                      <Tooltip
+                        cursor={{ fill: "var(--color-overlay-hover)" }}
+                        contentStyle={{
+                          backgroundColor: "var(--color-background-popover)",
+                          borderColor: "var(--color-border-emphasized)",
+                          borderRadius: "8px",
+                          fontSize: "12px",
+                        }}
+                      />
+                      <Bar dataKey="new" name="New" stackId="drift" fill="#e5484d" radius={[0, 0, 0, 0]} maxBarSize={38} />
+                      <Bar dataKey="still_open" name="Still open" stackId="drift" fill="#d97706" radius={[0, 0, 0, 0]} maxBarSize={38} />
+                      <Bar dataKey="fixed" name="Fixed" stackId="drift" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={38} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

@@ -6,7 +6,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.orm import Session, load_only
 
 from app.api.deps import get_current_user
@@ -15,6 +15,8 @@ from app.models.finding import Finding
 from app.models.scan import Scan
 from app.models.user import User
 from app.schemas.finding import (
+    FindingBulkStatusUpdateRequest,
+    FindingBulkStatusUpdateResponse,
     FindingDetailResponse,
     FindingListResponse,
     FindingStatusUpdateRequest,
@@ -141,6 +143,40 @@ def list_findings(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.patch("/bulk", response_model=FindingBulkStatusUpdateResponse)
+def bulk_update_finding_status(
+    payload: FindingBulkStatusUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FindingBulkStatusUpdateResponse:
+    """Update workflow status for up to 200 owned findings in a single database roundtrip."""
+    unique_ids = list(dict.fromkeys(payload.finding_ids))
+    owned_ids = list(
+        db.scalars(
+            select(Finding.id)
+            .join(Scan, Finding.scan_id == Scan.id)
+            .where(Finding.id.in_(unique_ids), Scan.user_id == current_user.id)
+        ).all()
+    )
+    if not owned_ids:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No matching findings found for the current user.",
+        )
+
+    db.execute(
+        update(Finding)
+        .where(Finding.id.in_(owned_ids))
+        .values(workflow_status=payload.workflow_status)
+    )
+    db.commit()
+    return FindingBulkStatusUpdateResponse(
+        updated_count=len(owned_ids),
+        workflow_status=payload.workflow_status,
+        finding_ids=owned_ids,
     )
 
 

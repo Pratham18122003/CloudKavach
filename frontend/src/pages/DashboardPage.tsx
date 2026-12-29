@@ -86,7 +86,7 @@ const SAMPLE_FALLBACK_SUMMARY: DashboardSummary = {
   total_accounts: 1,
   total_scans: 3,
   latest_scan: {
-    id: "00000000-0000-4000-8000-000000000003",
+    id: "30000003-0000-4000-8000-000000000003",
     aws_account_id: "sample-aws-account",
     status: "completed",
     scan_scope: {
@@ -147,24 +147,26 @@ const SAMPLE_FALLBACK_SUMMARY: DashboardSummary = {
     { name: "SOC2", count: 3 },
   ],
   finops_summary: {
-    total_findings: 13,
+    total_findings: 16,
     by_category: {
       unattached_ebs: 2,
-      gp2_to_gp3: 4,
+      gp2_to_gp3: 2,
       stale_snapshot: 3,
       idle_ec2: 3,
-      missing_tags: 4,
+      missing_tags: 6,
     },
-    by_severity: { High: 4, Medium: 4, Low: 5 },
+    by_severity: { High: 4, Medium: 4, Low: 8 },
     savings_by_category: {
-      idle_ec2: 112.03,
+      idle_ec2: 112.05,
       unattached_ebs: 60.0,
       stale_snapshot: 51.0,
-      gp2_to_gp3: 34.0,
+      gp2_to_gp3: 22.0,
     },
-    tag_compliance_percent: 66.7,
-    estimated_monthly_savings_usd: 257.03,
-    estimated_annual_savings_usd: 3084.36,
+    tagged_resources_count: 8,
+    untagged_resources_count: 6,
+    tag_compliance_percent: 57.1,
+    estimated_monthly_savings_usd: 245.05,
+    estimated_annual_savings_usd: 2940.6,
     is_heuristic_estimate: true,
     estimate_disclaimer:
       "Heuristic monthly savings estimate using standard on-demand reference rates; not guaranteed AWS billing truth.",
@@ -196,26 +198,47 @@ function ChartTooltip({
   unit,
 }: {
   active?: boolean;
-  payload?: Array<{ name?: string; value?: number; color?: string }>;
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    dataKey?: string;
+    payload?: { count?: number; fullId?: string };
+  }>;
   label?: string;
   unit: string;
 }) {
   if (!active || !payload || payload.length === 0) return null;
+  const firstPayload = payload[0]?.payload;
   return (
     <div
       className="rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-3 py-2 text-xs space-y-1"
       style={{ boxShadow: "0 8px 20px rgba(0, 0, 0, 0.28)" }}
     >
-      {label && <div className="font-mono text-[var(--color-text-secondary)]">{label}</div>}
-      {payload.map((entry, idx) => (
-        <div
-          key={`${entry.name ?? "val"}-${idx}`}
-          className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]"
-        >
-          {payload.length > 1 && entry.name ? `${entry.name}: ` : ""}
-          {entry.value ?? 0} {unit}
+      {label && (
+        <div className="font-mono text-[var(--color-text-secondary)]">
+          {label}
+          {firstPayload?.fullId ? ` · ${firstPayload.fullId}` : ""}
         </div>
-      ))}
+      )}
+      {payload.map((entry, idx) => {
+        const val = entry.value ?? 0;
+        let formatted = `${val} ${unit}`.trim();
+        if (entry.dataKey === "score") {
+          formatted = `Score: ${val}%`;
+        } else if (entry.dataKey === "failed") {
+          formatted = `Failed: ${val} checks`;
+        } else if (entry.dataKey === "savings") {
+          formatted = `~$${Number(val).toFixed(2)}/mo · ${firstPayload?.count ?? 0} findings`;
+        }
+        return (
+          <div
+            key={`${entry.name ?? "val"}-${idx}`}
+            className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]"
+          >
+            {formatted}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -324,8 +347,9 @@ export function DashboardPage() {
       .filter((s) => s.status === "completed" && s.score !== null)
       .slice()
       .reverse()
-      .map((s) => ({
-        id: s.id.slice(0, 8),
+      .map((s, idx) => ({
+        id: `#${idx + 1} · ${s.id.slice(0, 6)}`,
+        fullId: s.id.slice(0, 8),
         score: Number((s.score ?? 0).toFixed(1)),
         failed: s.failed_findings,
       }));
@@ -347,14 +371,14 @@ export function DashboardPage() {
   const finopsCategorySeries = useMemo(() => {
     const savingsMap = displaySummary?.finops_summary?.savings_by_category ?? {};
     const countMap = displaySummary?.finops_summary?.by_category ?? {};
-    const keys = new Set([...Object.keys(savingsMap), ...Object.keys(countMap)]);
-    return Array.from(keys)
+    return Object.keys(savingsMap)
       .map((key) => ({
         key,
         name: FINOPS_CATEGORY_LABELS[key] ?? key,
         savings: Number((savingsMap[key] ?? 0).toFixed(2)),
         count: countMap[key] ?? 0,
       }))
+      .filter((row) => row.savings > 0)
       .sort((a, b) => b.savings - a.savings || b.count - a.count);
   }, [displaySummary?.finops_summary]);
 
@@ -814,6 +838,7 @@ export function DashboardPage() {
                         <YAxis
                           yAxisId="right"
                           orientation="right"
+                          domain={[0, (dataMax: number) => Math.max(4, (dataMax || 0) + 2)]}
                           allowDecimals={false}
                           stroke={axisTickColor}
                           tick={{ fill: axisTickColor, fontSize: 12, fontFamily: "IBM Plex Mono" }}

@@ -116,12 +116,21 @@ def test_finops_mock_scan_detects_all_waste_categories_and_thresholds() -> None:
     assert 0.0 <= strict_res.summary.tag_compliance_percent <= 100.0
     assert strict_res.scan_metadata["pricing_reference"] == "aws-on-demand-heuristic-v1"
 
+    # Unattached gp2 volume (vol-0a...00001) must NOT also be double-counted as gp2_to_gp3
+    unattached_ids = {f.resource_id for f in result.findings if f.category == "unattached_ebs"}
+    gp2_mig_ids = {f.resource_id for f in result.findings if f.category == "gp2_to_gp3"}
+    assert unattached_ids.isdisjoint(gp2_mig_ids)
+
     # Multi-region mock breakdown populates regional and category savings metadata
     multi_res = run_finops_scan(
         mode="mock",
         config=FinOpsConfig(regions=["us-east-1", "us-west-2", "ap-south-1"]),
     )
     assert set(multi_res.summary.by_region.keys()) == {"us-east-1", "us-west-2", "ap-south-1"}
+    assert (
+        multi_res.summary.tagged_resources_count + multi_res.summary.untagged_resources_count
+        == multi_res.summary.resources_scanned["total"]
+    )
     assert sum(multi_res.summary.savings_by_region.values()) == pytest.approx(
         multi_res.summary.estimated_monthly_savings_usd, abs=0.05
     )

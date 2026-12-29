@@ -58,23 +58,40 @@ function FinOpsTooltip({
   active,
   payload,
   label,
-  unit,
+  mode,
 }: {
   active?: boolean;
-  payload?: Array<{ value?: number }>;
+  payload?: Array<{
+    value?: number;
+    payload?: { count?: number; pct?: number; annual?: number };
+  }>;
   label?: string;
-  unit: string;
+  mode: "savings" | "resources";
 }) {
   if (!active || !payload || payload.length === 0) return null;
+  const first = payload[0];
+  const val = Number(first?.value ?? 0);
+  const extra = first?.payload;
   return (
     <div
-      className="rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-3 py-2 text-xs"
+      className="rounded-[8px] border border-[var(--color-border-emphasized)] bg-[var(--color-background-popover)] px-3 py-2 text-xs space-y-0.5"
       style={{ boxShadow: "0 8px 20px rgba(0, 0, 0, 0.28)" }}
     >
       {label && <div className="font-mono text-[var(--color-text-secondary)]">{label}</div>}
-      <div className="mt-0.5 font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-        {payload[0]?.value ?? 0} {unit}
-      </div>
+      {mode === "savings" ? (
+        <>
+          <div className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
+            ~${val.toFixed(2)}/mo · {extra?.count ?? 0} findings
+          </div>
+          <div className="font-mono text-[11px] text-[var(--color-text-secondary)] tabular-nums">
+            ~${(val * 12).toFixed(2)}/yr heuristic
+          </div>
+        </>
+      ) : (
+        <div className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
+          {val} resources ({extra?.pct ?? 0}%)
+        </div>
+      )}
     </div>
   );
 }
@@ -165,16 +182,18 @@ export function FinOpsPage() {
   const categoryChartData = useMemo(() => {
     const savingsMap = result?.summary.savings_by_category ?? {};
     const countMap = result?.summary.by_category ?? {};
-    const keys = Array.from(new Set([...Object.keys(savingsMap), ...Object.keys(countMap)]));
-    return keys
+    return Object.keys(savingsMap)
       .map((key) => ({
         key,
         name: CATEGORY_LABELS[key] ?? key,
         savings: Number((savingsMap[key] ?? 0).toFixed(2)),
         count: countMap[key] ?? 0,
       }))
+      .filter((row) => row.savings > 0)
       .sort((a, b) => b.savings - a.savings || b.count - a.count);
   }, [result]);
+
+  const missingTagAlerts = result?.summary.by_category?.missing_tags ?? 0;
 
   const regionChartData = useMemo(() => {
     const savingsMap = result?.summary.savings_by_region ?? {};
@@ -186,16 +205,22 @@ export function FinOpsPage() {
         savings: Number((savingsMap[reg] ?? 0).toFixed(2)),
         count: countMap[reg] ?? 0,
       }))
-      .sort((a, b) => b.savings - a.savings);
+      .sort((a, b) => b.savings - a.savings || b.count - a.count);
   }, [result]);
 
   const tagComplianceDonut = useMemo(() => {
+    const total = result?.summary.resources_scanned?.total ?? 0;
     const pct = result?.summary.tag_compliance_percent ?? 100;
-    const compliant = Math.max(0, Math.min(100, pct));
-    const nonCompliant = Number((100 - compliant).toFixed(1));
+    const tagged =
+      result?.summary.tagged_resources_count ??
+      (total > 0 ? Math.round((pct / 100) * total) : 0);
+    const untagged =
+      result?.summary.untagged_resources_count ?? Math.max(0, total - tagged);
+    const compliantPct = total > 0 ? Number(((tagged / total) * 100).toFixed(1)) : 100;
+    const nonCompliantPct = Number(Math.max(0, 100 - compliantPct).toFixed(1));
     return [
-      { name: "Compliant", value: compliant, fill: "#10b981" },
-      { name: "Missing required tags", value: nonCompliant, fill: "#f59e0b" },
+      { name: "Compliant", value: tagged, pct: compliantPct, fill: "#10b981" },
+      { name: "Missing required tags", value: untagged, pct: nonCompliantPct, fill: "#f59e0b" },
     ];
   }, [result]);
 
@@ -535,7 +560,7 @@ export function FinOpsPage() {
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<FinOpsTooltip unit="USD/mo" />} />
+                <Tooltip cursor={{ fill: "var(--color-overlay-hover)" }} content={<FinOpsTooltip mode="savings" />} />
                 <Bar
                   dataKey="savings"
                   radius={[0, 6, 6, 0]}
@@ -553,12 +578,29 @@ export function FinOpsPage() {
                     <Cell
                       key={entry.key}
                       fill={CATEGORY_COLORS[entry.key] ?? accentColor}
+                      fillOpacity={categoryFilter && categoryFilter !== entry.key ? 0.35 : 1}
                     />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
+          {missingTagAlerts > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setCategoryFilter((prev) => (prev === "missing_tags" ? "" : "missing_tags"))
+              }
+              className="w-full flex items-center justify-between rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-3 py-1.5 text-xs hover:border-[var(--color-border-emphasized)] transition-colors cursor-pointer"
+            >
+              <span className="text-[var(--color-text-secondary)]">
+                Tag governance ($0 direct spend)
+              </span>
+              <span className="font-mono text-[var(--color-text-primary)]">
+                {missingTagAlerts} alerts {categoryFilter === "missing_tags" ? "(active)" : "→"}
+              </span>
+            </button>
+          )}
         </section>
 
         <section className="ck-panel rounded-[14px] p-5 space-y-3">
@@ -587,10 +629,9 @@ export function FinOpsPage() {
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<FinOpsTooltip unit="USD/mo" />} />
+                <Tooltip cursor={{ fill: "var(--color-overlay-hover)" }} content={<FinOpsTooltip mode="savings" />} />
                 <Bar
                   dataKey="savings"
-                  fill={accentColor}
                   radius={[6, 6, 0, 0]}
                   maxBarSize={48}
                   className="cursor-pointer"
@@ -601,7 +642,15 @@ export function FinOpsPage() {
                       );
                     }
                   }}
-                />
+                >
+                  {regionChartData.map((entry) => (
+                    <Cell
+                      key={entry.name}
+                      fill={accentColor}
+                      fillOpacity={regionFilter && regionFilter !== entry.name ? 0.35 : 1}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -613,49 +662,55 @@ export function FinOpsPage() {
               Tag governance split
             </Heading>
             <Text size="xsm" color="secondary">
-              Required allocation tag coverage across scanned inventory
+              Required allocation tag coverage across {scanned?.total ?? 0} scanned resources
             </Text>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="h-44 w-44 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={tagComplianceDonut}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={42}
-                    outerRadius={68}
-                    paddingAngle={3}
-                  >
-                    {tagComplianceDonut.map((entry) => (
-                      <Cell key={entry.name} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<FinOpsTooltip unit="%" />} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="space-y-2.5 text-xs flex-1">
-              {tagComplianceDonut.map((item) => (
-                <div key={item.name} className="space-y-0.5">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: item.fill }}
-                        aria-hidden="true"
-                      />
-                      {item.name}
-                    </span>
+          {(scanned?.total ?? 0) > 0 ? (
+            <div className="flex items-center gap-4">
+              <div className="h-44 w-44 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={tagComplianceDonut}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={42}
+                      outerRadius={68}
+                      paddingAngle={3}
+                    >
+                      {tagComplianceDonut.map((entry) => (
+                        <Cell key={entry.name} fill={entry.fill} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<FinOpsTooltip mode="resources" />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="space-y-2.5 text-xs flex-1">
+                {tagComplianceDonut.map((item) => (
+                  <div key={item.name} className="space-y-0.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: item.fill }}
+                          aria-hidden="true"
+                        />
+                        {item.name}
+                      </span>
+                    </div>
+                    <div className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
+                      {item.value} resources ({item.pct}%)
+                    </div>
                   </div>
-                  <div className="font-mono font-medium tabular-nums text-[var(--color-text-primary)]">
-                    {item.value}%
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="h-44 flex items-center justify-center text-xs text-[var(--color-text-secondary)]">
+              No EC2, EBS, or Snapshot resources found in selected regions.
+            </div>
+          )}
         </section>
       </div>
 

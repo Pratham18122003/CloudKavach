@@ -148,19 +148,15 @@ export function FindingsPage() {
     setBulkUpdating(true);
     setError(null);
     try {
-      const updatedList = await Promise.all(
-        selectedIds.map((id) => api.updateFindingStatus(id, nextStatus))
-      );
-      const updatedMap = new Map(updatedList.map((u) => [u.id, u]));
+      const resp = await api.bulkUpdateFindingsStatus(selectedIds, nextStatus);
+      const updatedSet = new Set(resp.finding_ids);
       setItems((prev) =>
         prev.map((row) =>
-          updatedMap.has(row.id)
-            ? { ...row, workflow_status: updatedMap.get(row.id)!.workflow_status }
-            : row
+          updatedSet.has(row.id) ? { ...row, workflow_status: resp.workflow_status } : row
         )
       );
-      if (selectedDetail && updatedMap.has(selectedDetail.id)) {
-        setSelectedDetail(updatedMap.get(selectedDetail.id)!);
+      if (selectedDetail && updatedSet.has(selectedDetail.id)) {
+        setSelectedDetail({ ...selectedDetail, workflow_status: resp.workflow_status });
       }
       setSelectedIds([]);
     } catch (err) {

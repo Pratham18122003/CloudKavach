@@ -59,6 +59,8 @@ class FinOpsSummary(BaseModel):
     savings_by_category: dict[str, float] = Field(default_factory=dict)
     savings_by_region: dict[str, float] = Field(default_factory=dict)
     resources_scanned: dict[str, int] = Field(default_factory=dict)
+    tagged_resources_count: int = 0
+    untagged_resources_count: int = 0
     tag_compliance_percent: float = 100.0
     estimated_monthly_savings_usd: float = 0.0
     estimated_annual_savings_usd: float = 0.0

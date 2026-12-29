@@ -269,7 +269,7 @@ def get_sample_dashboard_summary(
         mode="mock",
         config=FinOpsConfig(regions=["us-east-1", "us-west-2", "ap-south-1"]),
     )
-    sample_id = uuid.UUID("00000000-0000-4000-8000-000000000003")
+    sample_id = uuid.UUID("30000003-0000-4000-8000-000000000003")
     sample_acct_id = uuid.UUID("00000000-0000-4000-8000-0000000000aa")
 
     recent_runs = [
@@ -296,7 +296,7 @@ def get_sample_dashboard_summary(
             created_at=now - timedelta(minutes=3),
         ),
         ScanResponse(
-            id=uuid.UUID("00000000-0000-4000-8000-000000000002"),
+            id=uuid.UUID("20000002-0000-4000-8000-000000000002"),
             aws_account_id=sample_acct_id,
             status="completed",
             scan_scope={"include_custom_checks": True, "finops_mode": "mock"},
@@ -313,7 +313,7 @@ def get_sample_dashboard_summary(
             created_at=now - timedelta(days=1, minutes=3),
         ),
         ScanResponse(
-            id=uuid.UUID("00000000-0000-4000-8000-000000000001"),
+            id=uuid.UUID("10000001-0000-4000-8000-000000000001"),
             aws_account_id=sample_acct_id,
             status="completed",
             scan_scope={"include_custom_checks": True, "finops_mode": "mock"},
@@ -533,10 +533,16 @@ def seed_sample_audit_workspace(
                 last_seen_at=now - timedelta(days=2),
             )
         )
+    baseline_score = compute_security_score(baseline_rows)
+    baseline_failed = sum(1 for row in baseline_rows if row.status_code == "FAIL" and not row.is_muted)
+    baseline_scan.score = baseline_score.score
+    baseline_scan.passed_weight = baseline_score.passed_weight
+    baseline_scan.failed_weight = baseline_score.failed_weight
+    baseline_scan.total_findings = len(baseline_rows)
+    baseline_scan.failed_findings = baseline_failed
+    baseline_scan.prowler_exit_code = 3 if baseline_failed > 0 else 0
     db.add_all(baseline_rows)
 
-    score_breakdown = compute_security_score(parsed_items)
-    latest_failed = sum(1 for item in parsed_items if item.status_code == "FAIL" and not item.is_muted)
     latest_scan = Scan(
         user_id=current_user.id,
         aws_account_id=account.id,
@@ -549,12 +555,12 @@ def seed_sample_audit_workspace(
             "is_sample_fixture": True,
         },
         finops_report=finops_result.model_dump(mode="json"),
-        prowler_exit_code=3 if latest_failed > 0 else 0,
-        score=score_breakdown.score if parsed_items else 76.5,
-        passed_weight=score_breakdown.passed_weight if parsed_items else 26,
-        failed_weight=score_breakdown.failed_weight if parsed_items else 8,
-        total_findings=(len(parsed_items) + 1) if parsed_items else 4,
-        failed_findings=(latest_failed + 1) if parsed_items else 2,
+        prowler_exit_code=3,
+        score=0.0,
+        passed_weight=0,
+        failed_weight=0,
+        total_findings=0,
+        failed_findings=0,
         started_at=now - timedelta(seconds=84),
         completed_at=now,
         created_at=now - timedelta(seconds=84),
@@ -623,6 +629,14 @@ def seed_sample_audit_workspace(
             last_seen_at=now,
         )
     )
+    latest_score = compute_security_score(latest_rows)
+    latest_failed = sum(1 for row in latest_rows if row.status_code == "FAIL" and not row.is_muted)
+    latest_scan.score = latest_score.score
+    latest_scan.passed_weight = latest_score.passed_weight
+    latest_scan.failed_weight = latest_score.failed_weight
+    latest_scan.total_findings = len(latest_rows)
+    latest_scan.failed_findings = latest_failed
+    latest_scan.prowler_exit_code = 3 if latest_failed > 0 else 0
     db.add_all(latest_rows)
     db.commit()
 

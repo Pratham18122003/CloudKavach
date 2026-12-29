@@ -192,3 +192,23 @@ def test_dashboard_and_findings_search_filter_detail_and_isolation(
     seeded_again = client.post("/api/dashboard/sample-workspace", headers=headers_b)
     assert seeded_again.status_code == 201
     assert seeded_again.json()["total_accounts"] == 1
+
+    # Bulk workflow status update updates owned findings in one roundtrip
+    b_findings = client.get("/api/findings", headers=headers_b).json()["items"]
+    bulk_ids = [item["id"] for item in b_findings[:2]]
+    bulk_resp = client.patch(
+        "/api/findings/bulk",
+        headers=headers_b,
+        json={"finding_ids": bulk_ids, "workflow_status": "in_progress"},
+    )
+    assert bulk_resp.status_code == 200
+    assert bulk_resp.json()["updated_count"] == len(bulk_ids)
+    # Cross-user bulk update must reject unowned IDs
+    assert (
+        client.patch(
+            "/api/findings/bulk",
+            headers=headers_a,
+            json={"finding_ids": bulk_ids, "workflow_status": "resolved"},
+        ).status_code
+        == 404
+    )
