@@ -33,6 +33,40 @@ export interface AWSValidationResult {
   validated_at: string | null;
 }
 
+export interface FinOpsFinding {
+  check_id: string;
+  category: "unattached_ebs" | "stale_snapshot" | "idle_ec2" | "gp2_to_gp3" | "missing_tags";
+  severity: "High" | "Medium" | "Low";
+  service: string;
+  region: string;
+  resource_id: string;
+  title: string;
+  detail: string;
+  remediation: string;
+  estimated_monthly_savings_usd: number;
+  is_heuristic_estimate: true;
+}
+
+export interface FinOpsSummary {
+  total_findings: number;
+  by_category: Record<string, number>;
+  by_severity: Record<string, number>;
+  estimated_monthly_savings_usd: number;
+  estimated_annual_savings_usd: number;
+  is_heuristic_estimate: true;
+  estimate_disclaimer: string;
+}
+
+export interface FinOpsScanResult {
+  mode: "mock" | "aws";
+  account_id: string | null;
+  regions_scanned: string[];
+  generated_at: string;
+  summary: FinOpsSummary;
+  findings: FinOpsFinding[];
+  warnings: string[];
+}
+
 export type ScanRecord = {
   id: string;
   aws_account_id: string;
@@ -42,7 +76,10 @@ export type ScanRecord = {
     services?: string[];
     checks?: string[];
     include_custom_checks?: boolean;
+    include_finops?: boolean;
+    finops_mode?: "off" | "mock" | "aws";
   };
+  finops_report?: FinOpsScanResult | null;
   prowler_exit_code: number | null;
   score: number | null;
   passed_weight: number;

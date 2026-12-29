@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import model_validator
@@ -75,6 +76,20 @@ class Settings(BaseSettings):
     reports_output_dir: str = str(_DEFAULT_OUTPUT_ROOT / "reports_output")
     prowler_timeout_seconds: int = 600
     prowler_max_output_bytes: int = 50 * 1024 * 1024
+
+    # FinOps defaults (safe offline mock mode supported without AWS credentials)
+    finops_default_mode: Literal["off", "mock", "aws"] = "mock"
+    finops_snapshot_stale_days: int = 90
+    finops_ec2_idle_cpu_threshold: float = 5.0
+    finops_ec2_lookback_days: int = 14
+    finops_required_tags: list[str] = ["Owner", "Env", "Service"]
+
+    # Opt-in alerting (Slack-compatible webhook)
+    alert_enabled: bool = False
+    alert_webhook_url: str | None = None
+    alert_high_severity_threshold: int = 1
+    alert_waste_threshold_usd: float = 25.0
+    alert_on_score_drop: bool = True
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 

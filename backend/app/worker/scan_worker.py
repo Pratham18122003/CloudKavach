@@ -19,10 +19,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.finops import FinOpsConfig, run_finops_scan
 from app.models.aws_account import AWSAccount
 from app.models.finding import Finding
 from app.models.scan import Scan
+from app.services.alerts import build_slack_alert_payload, dispatch_webhook_alert
 from app.services.prowler_runner import ProwlerExecutionError, ProwlerRunResult, run_prowler_scan
+from app.services.scan_compare import find_previous_completed_scan
 from app.services.scoring import compute_security_score
 
 logger = logging.getLogger("cloudguard.worker")
@@ -249,8 +252,58 @@ def process_scan(
     scan.failed_findings = failed_count
     scan.status = "completed"
     scan.completed_at = now
+
+    settings = get_settings()
+    finops_mode = str(scope.get("finops_mode") or ("mock" if scope.get("include_finops") else "off"))
+    waste_savings_usd = 0.0
+    if finops_mode in {"mock", "aws"}:
+        finops_cfg = FinOpsConfig(
+            snapshot_stale_days=settings.finops_snapshot_stale_days,
+            ec2_idle_cpu_threshold=settings.finops_ec2_idle_cpu_threshold,
+            ec2_lookback_days=settings.finops_ec2_lookback_days,
+            required_tags=settings.finops_required_tags,
+            regions=regions or ["us-east-1"],
+        )
+        finops_res = run_finops_scan(
+            mode="aws" if finops_mode == "aws" else "mock",
+            config=finops_cfg,
+            auth_type=account.auth_type,
+            profile_name=account.profile_name,
+            role_arn=account.role_arn,
+            external_id=account.external_id,
+        )
+        scan.finops_report = finops_res.model_dump(mode="json")
+        waste_savings_usd = finops_res.summary.estimated_monthly_savings_usd
+
     db.commit()
     db.refresh(scan)
+
+    if settings.alert_enabled:
+        prev_scan = find_previous_completed_scan(db, scan)
+        crit_high = sum(
+            1
+            for item in parsed.findings
+            if item.status_code == "FAIL"
+            and not item.is_muted
+            and str(item.severity).lower() in {"critical", "high"}
+        )
+        alert_summary = build_slack_alert_payload(
+            scan_id=str(scan.id),
+            account_label=account.label,
+            security_score=scan.score,
+            previous_score=prev_scan.score if prev_scan else None,
+            critical_high_count=crit_high,
+            waste_savings_usd=waste_savings_usd,
+            high_severity_threshold=settings.alert_high_severity_threshold,
+            waste_threshold_usd=settings.alert_waste_threshold_usd,
+            alert_on_regression=settings.alert_on_score_drop,
+        )
+        dispatch_webhook_alert(
+            webhook_url=settings.alert_webhook_url,
+            summary=alert_summary,
+            enabled=settings.alert_enabled,
+        )
+
     elapsed_ms = int((time.monotonic() - start_clock) * 1000)
     logger.info(
         "Scan %s completed in %dms (findings=%d, failed=%d, score=%s)",

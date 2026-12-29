@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.routes import accounts, auth, checks, dashboard, findings, reports, scans
+from app.api.routes import accounts, auth, checks, dashboard, findings, finops, reports, scans
 from app.core.config import get_settings, is_localhost_database_url
 from app.db.init_db import ensure_database_schema
 from app.db.session import get_db
@@ -85,6 +85,7 @@ def create_app() -> FastAPI:
     api_router.include_router(findings.router)
     api_router.include_router(dashboard.router)
     api_router.include_router(reports.router)
+    api_router.include_router(finops.router)
 
     @api_router.get("/health", tags=["health"])
     def health_check(db: Session = Depends(get_db)) -> dict[str, str]:

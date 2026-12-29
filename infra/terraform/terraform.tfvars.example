@@ -1,0 +1,12 @@
+aws_region                       = "us-east-1"
+role_name                        = "CloudKavachReadOnlyAuditRole"
+trusted_principal_arn            = "arn:aws:iam::111122223333:root"
+external_id                      = "replace-with-unique-external-id"
+enable_finops_cloudwatch         = true
+attach_aws_security_audit_policy = true
+
+tags = {
+  Owner   = "cloud-security-trainee"
+  Env     = "sandbox"
+  Service = "cloudkavach"
+}

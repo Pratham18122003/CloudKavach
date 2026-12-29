@@ -188,6 +188,22 @@ def test_ensure_database_schema_bootstraps_empty_db_and_aligns_alembic(tmp_path:
 
         # Alembic upgrade head remains a clean no-op after bootstrap
         command.upgrade(_make_alembic_config(db_url), "head")
+
+        # Simulate an existing 0002 DB missing finops_report -> ensure_database_schema upgrades it
+        legacy_file = tmp_path / "legacy_0002.db"
+        legacy_url = f"sqlite:///{legacy_file}"
+        command.upgrade(_make_alembic_config(legacy_url), "0002_active_scan_unique_index")
+        legacy_engine = create_engine(legacy_url, connect_args={"check_same_thread": False})
+        try:
+            reset_schema_cache()
+            assert ensure_database_schema(legacy_engine) is True
+            cols = {c["name"] for c in inspect(legacy_engine).get_columns("scans")}
+            assert "finops_report" in cols
+            with legacy_engine.connect() as conn:
+                rev = conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar()
+                assert rev == HEAD_ALEMBIC_REVISION
+        finally:
+            legacy_engine.dispose()
     finally:
         reset_schema_cache()
         engine.dispose()

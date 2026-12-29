@@ -5,6 +5,7 @@ import type {
   DashboardSummary,
   FindingDetail,
   FindingListResponse,
+  FinOpsScanResult,
   ReportRecord,
   ScanComparisonResponse,
   ScanRecord,
@@ -161,6 +162,8 @@ export const api = {
       services?: string[];
       checks?: string[];
       include_custom_checks?: boolean;
+      include_finops?: boolean;
+      finops_mode?: "off" | "mock" | "aws";
     };
   }): Promise<ScanRecord> {
     return apiFetch<ScanRecord>("/scans", {
@@ -211,6 +214,21 @@ export const api = {
 
   listCustomChecks(): Promise<CustomCheckInfo[]> {
     return apiFetch<CustomCheckInfo[]>("/checks/custom");
+  },
+
+  getSampleFinops(region = "us-east-1"): Promise<FinOpsScanResult> {
+    return apiFetch<FinOpsScanResult>(`/finops/sample?region=${encodeURIComponent(region)}`);
+  },
+
+  runFinopsScan(payload: {
+    mode: "mock" | "aws";
+    aws_account_id?: string;
+    regions?: string[];
+  }): Promise<FinOpsScanResult> {
+    return apiFetch<FinOpsScanResult>("/finops/scan", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   createReport(scanId: string, format: "csv" | "pdf"): Promise<ReportRecord> {

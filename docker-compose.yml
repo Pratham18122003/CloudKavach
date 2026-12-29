@@ -17,5 +17,84 @@ services:
       timeout: 5s
       retries: 10
 
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        INSTALL_PROWLER: ${INSTALL_PROWLER:-false}
+    container_name: cloudkavach-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret-key-before-production-use}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cloudguard}:${POSTGRES_PASSWORD:-cloudguard}@db:5432/${POSTGRES_DB:-cloudguard}
+      FINOPS_DEFAULT_MODE: ${FINOPS_DEFAULT_MODE:-mock}
+      ALERT_ENABLED: ${ALERT_ENABLED:-false}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - cloudkavach_scans:/app/scans_output
+      - cloudkavach_reports:/app/reports_output
+    command:
+      - /bin/sh
+      - -c
+      - alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        INSTALL_PROWLER: ${INSTALL_PROWLER:-false}
+    container_name: cloudkavach-worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret-key-before-production-use}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cloudguard}:${POSTGRES_PASSWORD:-cloudguard}@db:5432/${POSTGRES_DB:-cloudguard}
+      FINOPS_DEFAULT_MODE: ${FINOPS_DEFAULT_MODE:-mock}
+      ALERT_ENABLED: ${ALERT_ENABLED:-false}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - cloudkavach_scans:/app/scans_output
+      - cloudkavach_reports:/app/reports_output
+    command: ["python", "-m", "app.worker.scan_worker"]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cloudkavach-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   cloudguard_pgdata:
+  cloudkavach_scans:
+  cloudkavach_reports:

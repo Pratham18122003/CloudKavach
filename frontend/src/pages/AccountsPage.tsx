@@ -11,7 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../api/client";
 import { ScanStatusBadge, SeverityBadge } from "../components/Badges";
-import type { AWSAccount, CustomCheckInfo, ScanRecord } from "../types/api";
+import type { AWSAccount, CustomCheckInfo, FinOpsScanResult, ScanRecord } from "../types/api";
 
 const ROLE_ARN_PATTERN = /^arn:aws[a-z-]*:iam::\d{12}:role\/.+$/;
 
@@ -30,19 +30,23 @@ export function AccountsPage() {
   const [externalId, setExternalId] = useState("");
   const [defaultRegion, setDefaultRegion] = useState("us-east-1");
   const [includeCustomChecks, setIncludeCustomChecks] = useState(true);
+  const [includeFinops, setIncludeFinops] = useState(true);
+  const [finopsPreview, setFinopsPreview] = useState<FinOpsScanResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const refreshAll = async () => {
     setLoading(true);
     try {
-      const [acctList, scanList, customList] = await Promise.all([
+      const [acctList, scanList, customList, sampleFinops] = await Promise.all([
         api.listAccounts(),
         api.listScans(),
         api.listCustomChecks().catch(() => []),
+        api.getSampleFinops().catch(() => null),
       ]);
       setAccounts(acctList);
       setScans(scanList);
       setCustomChecks(customList);
+      setFinopsPreview(sampleFinops);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load accounts.");
     } finally {
@@ -103,7 +107,11 @@ export function AccountsPage() {
     try {
       const scan = await api.triggerScan({
         aws_account_id: accountId,
-        scope: { include_custom_checks: includeCustomChecks },
+        scope: {
+          include_custom_checks: includeCustomChecks,
+          include_finops: includeFinops,
+          finops_mode: includeFinops ? "aws" : "off",
+        },
       });
       setMessage(`Scan ${scan.id.slice(0, 8)} queued for worker execution.`);
       await refreshAll();
@@ -242,12 +250,20 @@ export function AccountsPage() {
             </Text>
           </div>
 
-          <CheckboxInput
-            label="Include 3 custom Prowler checks"
-            size="sm"
-            value={includeCustomChecks}
-            onChange={setIncludeCustomChecks}
-          />
+          <div className="flex flex-wrap items-center gap-4">
+            <CheckboxInput
+              label="Include 3 custom Prowler checks"
+              size="sm"
+              value={includeCustomChecks}
+              onChange={setIncludeCustomChecks}
+            />
+            <CheckboxInput
+              label="Include FinOps waste scan"
+              size="sm"
+              value={includeFinops}
+              onChange={setIncludeFinops}
+            />
+          </div>
         </div>
 
         {loading && accounts.length === 0 ? (
@@ -346,6 +362,49 @@ export function AccountsPage() {
                 <Text size="xsm" color="secondary" display="block">
                   {chk.description}
                 </Text>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FinOps Waste Detection Preview */}
+      {finopsPreview && (
+        <section className="ck-panel rounded-[14px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <Heading level={2} weight="medium">
+                FinOps waste & tagging audit ({finopsPreview.mode} preview)
+              </Heading>
+              <Text size="xsm" color="secondary">
+                {finopsPreview.summary.estimate_disclaimer}
+              </Text>
+            </div>
+            <div className="font-mono text-xs tabular-nums text-[var(--color-text-primary)]">
+              Est. ~${finopsPreview.summary.estimated_monthly_savings_usd.toFixed(2)}/mo ·{" "}
+              {finopsPreview.summary.total_findings} findings
+            </div>
+          </div>
+          <div className="divide-y divide-[var(--color-border)]">
+            {finopsPreview.findings.slice(0, 5).map((item) => (
+              <div
+                key={`${item.check_id}-${item.resource_id}`}
+                className="px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <SeverityBadge value={item.severity} />
+                    <span className="font-medium text-[var(--color-text-primary)]">{item.title}</span>
+                  </div>
+                  <div className="font-mono text-[11px] text-[var(--color-text-secondary)] break-all">
+                    {item.resource_id} · {item.region}
+                  </div>
+                </div>
+                <span className="font-mono tabular-nums text-[var(--color-text-primary)] shrink-0">
+                  {item.estimated_monthly_savings_usd > 0
+                    ? `~$${item.estimated_monthly_savings_usd.toFixed(2)}/mo`
+                    : "Tagging governance"}
+                </span>
               </div>
             ))}
           </div>

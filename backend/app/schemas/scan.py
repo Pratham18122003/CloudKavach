@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.finops.models import FinOpsScanResult
 from app.schemas.account import validate_region_value
 
 SERVICE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,39}$")
@@ -36,6 +37,8 @@ class ScanScope(BaseModel):
     services: list[str] = Field(default_factory=list, max_length=30)
     checks: list[str] = Field(default_factory=list, max_length=50)
     include_custom_checks: bool = True
+    include_finops: bool = False
+    finops_mode: Literal["off", "mock", "aws"] = "off"
 
     @field_validator("regions")
     @classmethod
@@ -69,6 +72,7 @@ class ScanResponse(BaseModel):
     aws_account_id: uuid.UUID
     status: str
     scan_scope: dict[str, Any]
+    finops_report: FinOpsScanResult | dict[str, Any] | None = None
     prowler_exit_code: int | None
     score: float | None
     passed_weight: int

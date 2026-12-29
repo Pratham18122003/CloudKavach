@@ -11,7 +11,7 @@ from app.db.base import Base
 import app.models  # noqa: F401 - register all ORM models on Base.metadata
 
 REQUIRED_TABLES = frozenset({"users", "aws_accounts", "scans", "findings", "reports"})
-HEAD_ALEMBIC_REVISION = "0002_active_scan_unique_index"
+HEAD_ALEMBIC_REVISION = "0003_scan_finops_report"
 _PG_INIT_LOCK_ID = 84729103
 
 _lock = threading.Lock()
@@ -42,7 +42,8 @@ def ensure_database_schema(target_engine: Engine) -> bool:
                 conn.execute(text("SELECT pg_advisory_lock(:lock_id)"), {"lock_id": _PG_INIT_LOCK_ID})
                 conn.commit()
             try:
-                existing_tables = set(inspect(conn).get_table_names())
+                inspector = inspect(conn)
+                existing_tables = set(inspector.get_table_names())
                 if not REQUIRED_TABLES.issubset(existing_tables):
                     Base.metadata.create_all(bind=conn)
                     if "alembic_version" not in existing_tables:
@@ -62,6 +63,26 @@ def ensure_database_schema(target_engine: Engine) -> bool:
                             )
                     conn.commit()
                     created = True
+                elif "scans" in existing_tables:
+                    scan_cols = {col["name"] for col in inspector.get_columns("scans")}
+                    if "finops_report" not in scan_cols:
+                        col_type = "JSONB" if is_postgres else "JSON"
+                        conn.execute(
+                            text(f"ALTER TABLE scans ADD COLUMN finops_report {col_type}")
+                        )
+                        if "alembic_version" in existing_tables:
+                            conn.execute(
+                                text(
+                                    "UPDATE alembic_version SET version_num = :rev "
+                                    "WHERE version_num = :prev_rev"
+                                ),
+                                {
+                                    "rev": HEAD_ALEMBIC_REVISION,
+                                    "prev_rev": "0002_active_scan_unique_index",
+                                },
+                            )
+                        conn.commit()
+                        created = True
             except Exception:
                 conn.rollback()
                 raise

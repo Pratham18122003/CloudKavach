@@ -87,6 +87,27 @@ def generate_csv_report(
             ]
             writer.writerow([sanitize_csv_cell(col) for col in row])
 
+        finops_data = scan.finops_report if isinstance(scan.finops_report, dict) else None
+        for fin in (finops_data or {}).get("findings", []):
+            savings = float(fin.get("estimated_monthly_savings_usd") or 0.0)
+            fin_row = [
+                str(scan.id),
+                account_label,
+                aws_account_id or "",
+                str(fin.get("check_id") or "finops_waste"),
+                f"[FINOPS HEURISTIC ESTIMATE ~${savings:.2f}/mo] {fin.get('title') or ''}",
+                str(fin.get("severity") or "Medium"),
+                "FINOPS_WASTE",
+                "false",
+                "open",
+                str(fin.get("service") or "ec2"),
+                str(fin.get("region") or "us-east-1"),
+                str(fin.get("resource_id") or ""),
+                str(fin.get("detail") or ""),
+                str(fin.get("remediation") or ""),
+            ]
+            writer.writerow([sanitize_csv_cell(col) for col in fin_row])
+
     return output_path
 
 
@@ -251,6 +272,82 @@ def generate_pdf_report(
             )
         )
         story.append(detail_table)
+
+    finops_data = scan.finops_report if isinstance(scan.finops_report, dict) else None
+    finops_findings = (finops_data or {}).get("findings", [])
+    finops_summary = (finops_data or {}).get("summary", {})
+    if finops_data is not None:
+        story.extend([Spacer(1, 14), Paragraph("FinOps Cost-Waste Summary (Heuristic Estimate)", section_style)])
+        disclaimer = escape(
+            str(
+                finops_summary.get("estimate_disclaimer")
+                or "Heuristic monthly savings estimate; not guaranteed AWS billing truth."
+            )
+        )
+        story.append(Paragraph(disclaimer, subtitle_style))
+        est_mo = float(finops_summary.get("estimated_monthly_savings_usd") or 0.0)
+        est_yr = float(finops_summary.get("estimated_annual_savings_usd") or 0.0)
+        fin_sum_table = Table(
+            [
+                ["FinOps Findings", "Est. Monthly Savings", "Est. Annual Savings", "Mode"],
+                [
+                    str(len(finops_findings)),
+                    f"~${est_mo:.2f}/mo",
+                    f"~${est_yr:.2f}/yr",
+                    escape(str(finops_data.get("mode") or "mock")),
+                ],
+            ],
+            colWidths=[1.75 * inch] * 4,
+        )
+        fin_sum_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+        story.extend([fin_sum_table, Spacer(1, 10)])
+        if finops_findings:
+            fin_rows: list[list[object]] = [["Severity", "Category", "Resource", "Est. Savings", "Recommendation"]]
+            for fin in finops_findings[:50]:
+                savings = float(fin.get("estimated_monthly_savings_usd") or 0.0)
+                fin_rows.append(
+                    [
+                        Paragraph(escape(str(fin.get("severity") or "")), cell_style),
+                        Paragraph(escape(str(fin.get("category") or "")), cell_style),
+                        Paragraph(escape(str(fin.get("resource_id") or "")), cell_style),
+                        Paragraph(f"~${savings:.2f}/mo", cell_style),
+                        Paragraph(escape(str(fin.get("remediation") or "")[:200]), cell_style),
+                    ]
+                )
+            fin_table = Table(
+                fin_rows,
+                colWidths=[0.75 * inch, 1.1 * inch, 1.8 * inch, 0.95 * inch, 2.8 * inch],
+                repeatRows=1,
+            )
+            fin_table.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+                        ("TOPPADDING", (0, 0), (-1, -1), 4),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ]
+                )
+            )
+            story.append(fin_table)
 
     doc.build(story)
     return output_path

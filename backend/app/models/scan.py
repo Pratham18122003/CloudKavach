@@ -53,6 +53,7 @@ class Scan(Base):
     )
     status: Mapped[str] = mapped_column(String(20), default="queued", index=True, nullable=False)
     scan_scope: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    finops_report: Mapped[dict[str, Any] | None] = mapped_column(JSONType, nullable=True)
     prowler_exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     passed_weight: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
