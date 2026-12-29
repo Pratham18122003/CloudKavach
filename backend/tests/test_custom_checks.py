@@ -5,10 +5,8 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from collections.abc import Generator
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from alembic import command
@@ -17,7 +15,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import Settings
 from app.db.session import enable_sqlite_foreign_keys, get_db
 from app.main import create_app
 from app.parser import parse_ocsf_file

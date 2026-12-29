@@ -213,34 +213,37 @@ class FinOpsScanner:
             tags = _tags_to_dict(inst.get("Tags"))
             avg_cpu = inst.get("avg_cpu_percent")
 
-            if state_name == "running" and isinstance(avg_cpu, (int, float)):
-                if float(avg_cpu) < self.config.ec2_idle_cpu_threshold:
-                    monthly_ref = _estimate_ec2_monthly_usd(inst_type)
-                    est_savings = round(monthly_ref * 0.5, 2)  # Conservative right-size 50% heuristic
-                    findings.append(
-                        FinOpsFinding(
-                            check_id="finops_ec2_idle_instance",
-                            category="idle_ec2",
-                            severity="High" if est_savings >= 30.0 else "Medium",
-                            service="ec2",
-                            region=region,
-                            resource_id=inst_id,
-                            title=f"Idle/underutilized EC2 instance ({inst_type}, {avg_cpu:.1f}% avg CPU)",
-                            detail=(
-                                f"Instance {inst_id} ({inst_type}) averaged {avg_cpu:.2f}% CPU over "
-                                f"{self.config.ec2_lookback_days}d (< {self.config.ec2_idle_cpu_threshold:.1f}%). "
-                                f"Heuristic right-size/stop estimate: ~${est_savings:.2f}/mo."
-                            ),
-                            remediation="Review network/memory usage, downsize instance family, or schedule stop/start.",
-                            estimated_monthly_savings_usd=est_savings,
-                            tags=tags,
-                            metadata={
-                                "instance_type": inst_type,
-                                "avg_cpu_percent": round(float(avg_cpu), 2),
-                                "lookback_days": self.config.ec2_lookback_days,
-                            },
-                        )
+            if (
+                state_name == "running"
+                and isinstance(avg_cpu, (int, float))
+                and float(avg_cpu) < self.config.ec2_idle_cpu_threshold
+            ):
+                monthly_ref = _estimate_ec2_monthly_usd(inst_type)
+                est_savings = round(monthly_ref * 0.5, 2)  # Conservative right-size 50% heuristic
+                findings.append(
+                    FinOpsFinding(
+                        check_id="finops_ec2_idle_instance",
+                        category="idle_ec2",
+                        severity="High" if est_savings >= 30.0 else "Medium",
+                        service="ec2",
+                        region=region,
+                        resource_id=inst_id,
+                        title=f"Idle/underutilized EC2 instance ({inst_type}, {avg_cpu:.1f}% avg CPU)",
+                        detail=(
+                            f"Instance {inst_id} ({inst_type}) averaged {avg_cpu:.2f}% CPU over "
+                            f"{self.config.ec2_lookback_days}d (< {self.config.ec2_idle_cpu_threshold:.1f}%). "
+                            f"Heuristic right-size/stop estimate: ~${est_savings:.2f}/mo."
+                        ),
+                        remediation="Review network/memory usage, downsize instance family, or schedule stop/start.",
+                        estimated_monthly_savings_usd=est_savings,
+                        tags=tags,
+                        metadata={
+                            "instance_type": inst_type,
+                            "avg_cpu_percent": round(float(avg_cpu), 2),
+                            "lookback_days": self.config.ec2_lookback_days,
+                        },
                     )
+                )
 
             missing = [key for key in required_tags if not tags.get(key)]
             if missing:

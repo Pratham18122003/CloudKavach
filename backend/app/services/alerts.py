@@ -162,7 +162,7 @@ def dispatch_webhook_alert(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310 - scheme validated above
+        with urllib.request.urlopen(req, timeout=5) as resp:
             return {
                 "sent": 200 <= resp.status < 300,
                 "status_code": resp.status,
