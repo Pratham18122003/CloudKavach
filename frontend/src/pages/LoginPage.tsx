@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, Lock } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -133,13 +134,22 @@ const PREVIEW_SCENARIOS: PreviewScenario[] = [
 
 export function LoginPage() {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get("mode") === "register" ? "register" : "login";
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [scenarioId, setScenarioId] = useState<PreviewScenarioId>("baseline");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const paramMode = searchParams.get("mode");
+    if (paramMode === "register" || paramMode === "login") {
+      setMode(paramMode);
+    }
+  }, [searchParams]);
 
   const activeScenario =
     PREVIEW_SCENARIOS.find((s) => s.id === scenarioId) ?? PREVIEW_SCENARIOS[0];
@@ -168,10 +178,22 @@ export function LoginPage() {
         <div className="lg:col-span-7 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <KavachLogo size={32} />
-              <span className="text-lg font-medium tracking-tight text-[var(--color-text-primary)]">
-                CloudKavach
-              </span>
+              <RouterLink
+                to="/welcome"
+                className="inline-flex items-center gap-3 hover:opacity-90 transition-opacity"
+              >
+                <KavachLogo size={32} />
+                <span className="text-lg font-medium tracking-tight text-[var(--color-text-primary)]">
+                  CloudKavach
+                </span>
+              </RouterLink>
+              <RouterLink
+                to="/welcome"
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-background-surface)] px-2.5 py-1 text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+              >
+                <ArrowLeft size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>3D Overview</span>
+              </RouterLink>
             </div>
             <ThemeSwitcher variant="pills" />
           </div>

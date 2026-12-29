@@ -70,6 +70,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         run: () => navigate("/accounts"),
       },
       {
+        id: "nav-welcome",
+        group: "Navigate",
+        label: "3D landing overview",
+        hint: "/welcome",
+        icon: LayoutDashboard,
+        run: () => navigate("/welcome"),
+      },
+      {
         id: "filter-critical",
         group: "Filter findings",
         label: "Critical failures",

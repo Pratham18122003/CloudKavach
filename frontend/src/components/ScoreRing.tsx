@@ -5,11 +5,12 @@ import { CK_EASE } from "../lib/motion";
 interface ScoreRingProps {
   score: number | null;
   size?: number;
+  label?: string;
 }
 
 const DIAL_TICKS = 60;
 
-export function ScoreRing({ score, size = 160 }: ScoreRingProps) {
+export function ScoreRing({ score, size = 160, label = "Posture index" }: ScoreRingProps) {
   const strokeWidth = 8;
   const center = size / 2;
   const tickOuter = size / 2 - 4;
@@ -158,7 +159,7 @@ export function ScoreRing({ score, size = 160 }: ScoreRingProps) {
           {score !== null ? `${animatedScore.toFixed(1)}%` : "N/A"}
         </span>
         <span className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-0.5">
-          {score !== null ? "Posture index" : "Pending scan"}
+          {score !== null ? label : "Pending scan"}
         </span>
       </div>
     </div>
